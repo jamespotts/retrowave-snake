@@ -64,3 +64,7 @@ Speed and tempo are the same setting here, so changing one changes the other.
 - It needs WebGL 2, which current versions of Chrome, Edge, Firefox and Safari all have.
 - Your best score and sound setting are kept in your own browser. The game sends nothing anywhere; the only outside request is for two Google Fonts, [Krona One](https://fonts.google.com/specimen/Krona+One) and [Saira](https://fonts.google.com/specimen/Saira).
 - The ink follows Jos Stam's paper *Stable Fluids*. The grid borrows an idea, though no code, from Ben Golus's article on grids that don't shimmer: fade the lines to their average once they're too fine to draw.
+
+## License
+
+[MIT](LICENSE). The two fonts are not part of this repo; they load from Google Fonts under their own licenses.
