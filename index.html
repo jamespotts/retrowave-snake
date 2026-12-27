@@ -1,0 +1,3567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Retrowave snake</title>
+<meta name="claude:search" content="A playable arcade game of Snake in a neon retrowave style. You steer a glowing snake over a liquid mirror grid under a striped sunset, eating small suns to grow and build a combo. Synthwave music is generated live and the snake moves in time with it. Has ripples, particles, wireframe mountains and palm trees. Also known as synthwave snake, outrun snake or a Nokia snake remake.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0320">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Krona+One&family=Saira:wght@500;600&display=swap">
+<style>
+:root { color-scheme: dark; --hot: #ff4fb8; --cool: #7deaff; --ink: #f6ecff; --night: #14052e; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #0b0320; color: var(--ink); font: 500 16px/1.45 Saira, "Segoe UI", system-ui, sans-serif; }
+body { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#hud { position: fixed; inset: 0; pointer-events: none; font-family: "Krona One", "Arial Black", system-ui, sans-serif; }
+#hud button { pointer-events: auto; }
+
+/* The score is printed on the sun. */
+#sun { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .5s; }
+#sun.on { opacity: 1; transition-delay: .8s; }
+#score, #mult { position: absolute; left: 0; top: 0; white-space: nowrap; transform: translate(-50%, -50%); font-variant-numeric: tabular-nums; line-height: 1; color: var(--night); }
+#score span { display: inline-block; }
+#mult { font-size: .36em; }
+
+#stats { position: absolute; left: max(16px, 2.2vw); top: max(14px, 2.2vh); font: 600 15px/1.5 Saira, system-ui, sans-serif; text-shadow: 0 0 10px #0b0320, 0 0 4px #0b0320; transition: opacity .4s; }
+#stats b { font: 400 14px/1.4 "Krona One", system-ui, sans-serif; color: var(--cool); font-variant-numeric: tabular-nums; }
+#tools { position: absolute; right: max(10px, 1.6vw); top: max(8px, 1.4vh); display: flex; gap: 2px; }
+#tools button { width: 44px; height: 44px; padding: 11px; border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer; opacity: .78; transition: opacity .15s, background .15s; }
+#tools button:hover { opacity: 1; background: #ffffff1c; }
+#tools svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px #0b0320); }
+#tools [aria-pressed=true] .wave { display: none; } #tools [aria-pressed=false] .cross { display: none; }
+
+.panel { position: absolute; left: 50%; bottom: max(26px, 7.5vh); transform: translateX(-50%); width: min(92vw, 640px); text-align: center; animation: rise .55s cubic-bezier(.2, .9, .3, 1) both; }
+.panel p { margin: 12px auto 0; font: 500 16px/1.5 Saira, system-ui, sans-serif; text-shadow: 0 0 12px #0b0320, 0 0 4px #0b0320; text-wrap: balance; }
+.panel h2 { margin: 0 0 14px; font: 400 clamp(24px, 4.6vmin, 40px)/1.1 "Krona One", system-ui, sans-serif; text-shadow: 0 0 22px var(--hot), 0 0 4px #0b0320; }
+.go { min-height: 52px; padding: 12px 30px 13px; border: 2px solid var(--cool); border-radius: 999px; background: #0b0320b8; color: #fff; font: 400 clamp(15px, 2.3vmin, 18px)/1.25 "Krona One", system-ui, sans-serif; cursor: pointer; box-shadow: 0 0 18px -2px var(--cool), inset 0 0 14px -4px var(--cool); animation: breathe 2.3s ease-in-out infinite; transition: background .15s, transform .15s; }
+.go:hover { background: #2a0f5ce0; transform: scale(1.03); } .go:active { transform: scale(.98); }
+.quiet { min-height: 44px; margin-left: 10px; padding: 8px 18px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: 600 16px/1.2 Saira, system-ui, sans-serif; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: var(--hot); cursor: pointer; }
+button:focus-visible { outline: 2px solid #ffffffb0; outline-offset: 4px; }
+#over dl { display: flex; justify-content: center; gap: clamp(18px, 5vw, 46px); margin: 0 0 20px; }
+#over dt { font: 500 15px/1.3 Saira, system-ui, sans-serif; text-shadow: 0 0 10px #0b0320; } #over dd { margin: 0; font-size: 24px; color: var(--cool); text-shadow: 0 0 14px #0b0320; }
+
+.pop { position: absolute; left: 0; top: 0; font-size: clamp(17px, 2.8vmin, 26px); color: #fff; text-shadow: 0 0 12px var(--hot), 0 0 3px #0b0320; animation: pop .95s ease-out both; will-change: transform, opacity; }
+#toast { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); font-size: clamp(24px, 5vmin, 46px); white-space: nowrap; color: #fff; text-shadow: 0 0 26px var(--hot), 0 0 6px var(--hot); opacity: 0; }
+#toast.show { animation: toast 1.5s ease-out both; }
+#sorry { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+
+@keyframes pop { from { opacity: 0; translate: 0 0; scale: .5; } 18% { opacity: 1; scale: 1.15; } 30% { scale: 1; } 65% { opacity: 1; } to { opacity: 0; translate: 0 -58px; } }
+@keyframes toast { from { opacity: 0; letter-spacing: .5em; } 22% { opacity: 1; letter-spacing: .02em; } 70% { opacity: 1; } to { opacity: 0; letter-spacing: .06em; } }
+@keyframes rise { from { opacity: 0; translate: 0 26px; } }
+@keyframes breathe { 50% { box-shadow: 0 0 34px 0 var(--cool), inset 0 0 20px -4px var(--cool); } }
+@media (max-height: 460px) { .panel { bottom: 14px; } #over dl { margin-bottom: 10px; } }
+@media (prefers-reduced-motion: reduce) { .panel, .go, .pop, #toast.show { animation-duration: .01s; animation-iteration-count: 1; } .pop { animation: none; opacity: 0; } #toast.show { animation: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="-1" role="img" aria-label="Snake playfield"></canvas>
+<main id="hud">
+  <h1 class="sr">Snake</h1>
+  <div id="sun"><div id="score">0</div><div id="mult"></div></div>
+  <div id="stats"></div>
+  <div id="tools">
+    <button id="mute" aria-label="Mute sound" aria-pressed="false" title="Mute (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="m17 9.5 5 5m0-5-5 5"/></svg></button>
+    <button id="hold" aria-label="Pause" title="Pause (P)" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="full" aria-label="Full screen" title="Full screen (F)" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div id="toast" role="status"></div>
+  <section id="title" class="panel"><button class="go" id="play">Press space to play</button><p id="how">Steer with the arrow keys or WASD. Best with the sound on.</p></section>
+  <section id="paused" class="panel" hidden><h2>Paused</h2><button class="go" id="resume">Keep going</button><button class="quiet" id="quit">Start over</button></section>
+  <section id="over" class="panel" hidden><h2 id="verdict">Game over</h2><dl id="tally"></dl><button class="go" id="again">Play again</button></section>
+</main>
+<div id="sorry" hidden><p>This game draws with WebGL 2, and this browser has it switched off or doesn't support it. A current version of Chrome, Edge, Firefox or Safari will run it.</p></div>
+<script>
+'use strict';
+{
+  /* ───────────────────────── Utilities ───────────────────────── */
+  const $ = id => document.getElementById(id);
+  const TAU = Math.PI * 2;
+  const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, x) => {
+    x = clamp((x - a) / (b - a));
+    return x * x * (3 - 2 * x);
+  };
+  const ease = x => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+  const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt); // frame-rate independent chase
+  const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+  const pick = a => a[(Math.random() * a.length) | 0];
+  const lin = hex => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2); // sRGB hex → linear light
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const store = {
+    get(k, d) {
+      try {
+        const v = JSON.parse(localStorage.getItem('retrowave-snake.' + k));
+        return v ?? d;
+      } catch {
+        return d;
+      }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem('retrowave-snake.' + k, JSON.stringify(v));
+      } catch {}
+    },
+  };
+
+  /* Palettes. The game moves to the next one every second level.
+   sky ×3 (zenith → low), horizon glow, sun top, sun bottom, near grid, far grid, snake head → middle → tail, food, frame, liquid */
+  const PALETTES = [
+  ['Sunset',   '#05010f', '#22093f', '#8a1070', '#ff5a7a', '#ffe66b', '#ff2a7d', '#5a22e8', '#ff25c8', '#1fe9ff', '#1478ff', '#f42bff', '#ffb52e', '#ff2bc4', '#070212'],
+  ['Lagoon',   '#010b14', '#042f45', '#0a8c94', '#8effc4', '#fff58a', '#ff6a5a', '#0a4ce0', '#00e6c6', '#ff8ae6', '#ff2a96', '#8a2aff', '#fff04a', '#19f0d2', '#010a12'],
+  ['Midnight', '#02010c', '#100a3a', '#3318a0', '#8f6bff', '#e8f8ff', '#6d5bff', '#2430e0', '#9a5cff', '#ffe14a', '#ff7a1a', '#ff1f62', '#6ef7ff', '#7a7bff', '#03020e'],
+  ['Infrared', '#080103', '#38040f', '#a80c2a', '#ff6a2c', '#ffd95a', '#ff1f3a', '#8e0c30', '#ff3a2c', '#7dffce', '#12e08e', '#0a94e8', '#ffe45a', '#ff3340', '#0a0104'],
+  ['Vapor',    '#0c0426', '#3d1d86', '#d254c0', '#ffc0e0', '#fff4c0', '#ff8ac6', '#3a54f0', '#ff8ae8', '#8affe2', '#1fd8d0', '#4a5cff', '#fff07a', '#8affea', '#080418'],
+].map(([name, ...c]) => ({ name, lin: c.map(lin) }));
+  // Blend around the hue circle (OKLCh), so pink reaches aqua by way of violet and blue instead of grey.
+  const toLab = ([r, g, b]) => {
+    const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0514 * b),
+      m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b),
+      s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+    return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
+  };
+  const fromLab = (L, a, b) => {
+    const l = (L + 0.3963 * a + 0.2158 * b) ** 3,
+      m = (L - 0.1056 * a - 0.0639 * b) ** 3,
+      s = (L - 0.0895 * a - 1.2915 * b) ** 3;
+    return [4.0767 * l - 3.3077 * m + 0.231 * s, -1.2684 * l + 2.6098 * m - 0.3413 * s, -0.0042 * l - 0.7034 * m + 1.7076 * s].map(v =>
+      Math.max(v, 0),
+    );
+  };
+  function blend(p, q, t) {
+    const A = toLab(p),
+      B = toLab(q),
+      c = lerp(Math.hypot(A[1], A[2]), Math.hypot(B[1], B[2]), t),
+      h0 = Math.atan2(A[2], A[1]),
+      dh = Math.atan2(B[2], B[1]) - h0,
+      h = h0 + (dh - TAU * Math.round(dh / TAU)) * t;
+    return fromLab(lerp(A[0], B[0], t), c * Math.cos(h), c * Math.sin(h));
+  }
+
+  /* ───────────────────────── Music ─────────────────────────
+   Nothing is sampled: the drum kit is computed once into buffers and every
+   synth line is played live, so the arrangement can follow the game.
+   Time is counted in steps (sixteenth notes). The snake crosses one cell per
+   step, which is why everything you eat lands on the beat. */
+
+  const mtof = m => 440 * 2 ** ((m - 69) / 12);
+
+  // Bass note, then a four-note pad voicing. Voicings are chosen to move by small steps.
+  const CHORDS = {
+  Am9: [33, 57, 60, 64, 71], Am7: [33, 57, 60, 64, 67], Fmaj: [29, 57, 60, 64, 69], F: [29, 57, 60, 65, 69],
+  C: [36, 55, 60, 64, 67], G: [31, 55, 59, 62, 67], GB: [35, 55, 59, 62, 67], Dm7: [38, 57, 60, 62, 65],
+  Em7: [28, 55, 59, 62, 67], Esus: [28, 57, 59, 64, 69], E: [28, 56, 59, 64, 68],
+};
+  const NOTE = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+  const parseBar = bar => {
+    // "E5:3 D5:3 -:2" → [{at, len, midi}]
+    let at = 0;
+    const out = [];
+    for (const tok of bar.trim().split(/\s+/)) {
+      const [n, l] = tok.split(':'),
+        len = +l;
+      if (n !== '-') out.push({ at, len, midi: NOTE[n.slice(0, -1)] + 12 * (+n.slice(-1) + 1) });
+      at += len;
+    }
+    return out;
+  };
+  const PARTS = {
+  verse: {
+    chords: ['Am9', 'Fmaj', 'C', 'G', 'Am7', 'F', 'Dm7', 'Esus E'],
+    lead: ['E5:3 D5:3 C5:2 A4:8', '-:4 C5:4 D5:4 E5:4', 'G5:6 E5:6 D5:4', 'B4:8 -:2 D5:2 B4:4',
+           'E5:3 D5:3 C5:2 E5:8', 'A5:6 G5:6 F5:4', 'F5:6 E5:2 D5:8', 'E5:8 G#5:4 B5:4'].map(parseBar),
+  },
+  chorus: {
+    chords: ['Fmaj', 'G', 'Em7', 'Am9', 'F', 'G', 'C GB', 'Esus E'],
+    lead: ['A5:6 G5:2 E5:4 C5:4', 'D5:6 E5:2 G5:8', 'G5:6 E5:2 D5:4 B4:4', 'C5:6 D5:2 E5:8',
+           'A5:6 B5:2 C6:4 A5:4', 'B5:6 G5:2 D5:8', 'E5:6 G5:2 D5:8', 'E5:8 G#5:4 B5:4'].map(parseBar),
+  },
+  bridge: { chords: ['Am9', 'Am9', 'Fmaj', 'Fmaj', 'Dm7', 'Dm7', 'Esus', 'E'], lead: null },
+  idle:   { chords: ['Am9', 'Am9', 'Fmaj', 'Fmaj', 'C', 'C', 'G', 'G'], lead: null },
+};
+  // Verse without lead first, then it cycles: verse, chorus, bridge.
+  const partAt = bar => {
+    const eight = bar >> 3;
+    if (!eight) return ['verse', false];
+    return [
+      ['verse', true],
+      ['chorus', true],
+      ['bridge', false],
+    ][(eight - 1) % 3];
+  };
+  const chordAt = (part, bar, s) => {
+    const c = PARTS[part].chords[bar & 7].split(' ');
+    return CHORDS[c[Math.min(c.length - 1, s >> 3)]];
+  };
+  const chordTones = (pad, low, n) => {
+    const pcs = [...new Set(pad.map(m => m % 12))],
+      out = [];
+    for (let m = low; out.length < n; m++) if (pcs.includes(m % 12)) out.push(m);
+    return out;
+  };
+
+  const BASS = {
+  verse:  [0, , 0, , 0, , 12, , 0, , 0, , 0, , 12, 7],
+  chorus: [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 12, 0, 7],
+};
+  const ARP = {
+  verse:  [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 4, 3, 2, 1],
+  chorus: [0, 3, 5, 0, 3, 5, 0, 3, 5, 1, 4, 6, 1, 4, 6, 4],
+};
+
+  const KIT_RATE = 48000; // what most phones and computers run at
+  const resample = (d, from, to) => {
+    if (from === to) return d;
+    const out = new Float32Array(Math.round((d.length * to) / from));
+    for (let i = 0; i < out.length; i++) {
+      const x = (i * from) / to,
+        j = Math.floor(x);
+      out[i] = lerp(d[j] || 0, d[j + 1] || 0, x - j);
+    }
+    return out;
+  };
+  function drumKit(sr) {
+    const { exp, sin, tanh, tan, PI, min, max, random, round } = Math;
+    const gen = (s, f) => {
+      const a = new Float32Array(round(s * sr));
+      for (let i = 0; i < a.length; i++) a[i] = f(i / sr);
+      return a;
+    };
+    const noise = s => gen(s, () => random() * 2 - 1);
+    const shape = (a, f) => {
+      for (let i = 0; i < a.length; i++) a[i] *= f(i / sr);
+      return a;
+    };
+    const tone = (s, hz, amp) => {
+      let ph = 0;
+      return gen(s, t => {
+        ph += (2 * PI * hz(t)) / sr;
+        return sin(ph) * amp(t);
+      });
+    };
+    const add = (...xs) => {
+      const a = new Float32Array(max(...xs.map(x => x.length)));
+      for (const x of xs) for (let i = 0; i < x.length; i++) a[i] += x[i];
+      return a;
+    };
+    const drive = (a, k, g) => {
+      for (let i = 0; i < a.length; i++) a[i] = tanh(a[i] * k) * g;
+      return a;
+    };
+    const filter = (x, fc, q, mode) => {
+      // state-variable filter; mode 0 low, 1 band, 2 high
+      const g = tan((PI * min(fc, sr * 0.45)) / sr),
+        k = 1 / q,
+        a1 = 1 / (1 + g * (g + k)),
+        a2 = g * a1,
+        a3 = g * a2;
+      let s1 = 0,
+        s2 = 0;
+      const y = new Float32Array(x.length);
+      for (let i = 0; i < x.length; i++) {
+        const v3 = x[i] - s2,
+          v1 = a1 * s1 + a2 * v3,
+          v2 = s2 + a2 * s1 + a3 * v3;
+        s1 = 2 * v1 - s1;
+        s2 = 2 * v2 - s2;
+        y[i] = mode === 0 ? v2 : mode === 1 ? v1 : x[i] - k * v1 - v2;
+      }
+      return y;
+    };
+    const metal = s => {
+      const f = [205.3, 304.4, 369.6, 522.7, 540, 800].map(x => x * 4.1);
+      return gen(s, t => f.reduce((a, x) => a + ((t * x) % 1 < 0.5 ? 1 : -1), 0) / 6);
+    };
+    // The eighties gate: reverb that holds level, then is cut dead.
+    const gate = (hold, lvl) => t => min(1, t / 0.008) * lvl * (1 - t * 1.1) * (t < hold ? 1 : exp(-(t - hold) / 0.011));
+
+    const kick = drive(
+      add(
+        tone(
+          0.44,
+          t => 47 + 118 * exp(-t * 32) + 360 * exp(-t * 220),
+          t => exp(-t * 6.4) * min(1, (0.44 - t) * 25),
+        ),
+        shape(filter(noise(0.03), 3200, 0.7, 2), t => exp(-t * 420) * 0.5),
+      ),
+      1.7,
+      0.95,
+    );
+    const snareSide = () =>
+      drive(
+        add(
+          tone(
+            0.3,
+            t => 182 + 95 * exp(-t * 48),
+            t => exp(-t * 19) * 0.75,
+          ),
+          tone(
+            0.2,
+            t => 331,
+            t => exp(-t * 26) * 0.3,
+          ),
+          shape(filter(noise(0.3), 2100, 0.7, 2), t => exp(-t * 24) * 0.62),
+          shape(filter(noise(0.4), 1500, 0.55, 1), gate(0.235, 0.52)),
+        ),
+        1.35,
+        0.8,
+      );
+    const tom = f => () =>
+      drive(
+        add(
+          tone(
+            0.55,
+            t => f * (1 + 0.6 * exp(-t * 20)),
+            t => exp(-t * 6.8) * 0.95 * min(1, (0.55 - t) * 20),
+          ),
+          shape(filter(noise(0.42), 820, 0.6, 1), gate(0.27, 0.3)),
+        ),
+        1.4,
+        0.8,
+      );
+    const hat = (s, k, g) => () =>
+      shape(
+        filter(
+          add(
+            noise(s),
+            shape(metal(s), () => 0.55),
+          ),
+          7800,
+          0.8,
+          2,
+        ),
+        t => exp(-t * k) * g * min(1, (s - t) * 60),
+      );
+    const crash = () =>
+      shape(
+        filter(
+          add(
+            noise(2.6),
+            shape(metal(2.6), () => 0.4),
+          ),
+          4200,
+          0.6,
+          2,
+        ),
+        t => min(1, t / 0.003) * exp(-t * 2) * 0.42 * min(1, (2.6 - t) * 3),
+      );
+    const clap = () =>
+      shape(
+        filter(noise(0.26), 1450, 1.1, 1),
+        t => (t < 0.011 ? exp(-t * 260) : t < 0.023 ? exp(-(t - 0.011) * 260) : exp(-(t - 0.023) * 23)) * 1.15,
+      );
+    const hall = () => {
+      // impulse response: darkening stereo noise
+      const n = noise(2.5);
+      let y = 0;
+      for (let i = 0; i < n.length; i++) {
+        const t = i / sr,
+          a = 0.12 + 0.72 * exp(-t * 2.4);
+        y += (n[i] - y) * a;
+        n[i] = t < 0.016 ? 0 : y * exp(-t * 2.5) * min(1, (t - 0.016) * 90);
+      }
+      return filter(n, 190, 0.7, 2);
+    };
+    const st = f => [f(), f()];
+    return {
+      kick: [kick],
+      snare: st(snareSide),
+      clap: st(clap),
+      tom1: st(tom(176)),
+      tom2: st(tom(130)),
+      tom3: st(tom(92)),
+      hat: [hat(0.09, 72, 0.55)()],
+      open: [hat(0.42, 10, 0.42)()],
+      crash: st(crash),
+      hall: st(hall),
+      noise: [noise(2)],
+    };
+  }
+
+  class Band {
+    constructor(ctx, dest, kit, sr) {
+      const c = (this.c = ctx);
+      const G = (this.G = (v, ...to) => {
+        const n = c.createGain();
+        n.gain.value = v;
+        to.forEach(d => n.connect(d));
+        return n;
+      });
+      const P = (p, to) => {
+        const n = c.createStereoPanner();
+        n.pan.value = p;
+        n.connect(to);
+        return n;
+      };
+      const F = (this.F = (type, f, q, to) => {
+        const n = c.createBiquadFilter();
+        n.type = type;
+        n.frequency.value = f;
+        n.Q.value = q;
+        n.frequency.automationRate = 'k-rate';
+        if (to) n.connect(to);
+        return n;
+      });
+      this.kit = {};
+      for (const k in kit) {
+        // The reverb refuses a buffer that is not at the device's own rate, so convert that one here. The drums are converted as they play.
+        const rate = k === 'hall' ? c.sampleRate : sr,
+          data = kit[k].map(d => resample(d, sr, rate));
+        const b = c.createBuffer(data.length, data[0].length, rate);
+        data.forEach((d, i) => b.copyToChannel(d, i));
+        this.kit[k] = b;
+      }
+
+      // master ← sfx, and master ← volume ← underwater filter ← tape ← music
+      const lim = c.createDynamicsCompressor();
+      Object.entries({ threshold: -5, knee: 4, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => (lim[k].value = v));
+      lim.connect(dest);
+      this.master = G(1, lim);
+      this.level = G(1, this.master);
+      this.open = Math.min(20000, c.sampleRate / 2);
+      this.muffle = F('lowpass', this.open, 0.5, this.level);
+      this.tape = c.createDelay(2);
+      this.tape.delayTime.value = 0;
+      this.tape.connect(this.muffle);
+      const air = F('highshelf', 4200, 0.7, this.tape),
+        low = F('lowshelf', 75, 0.7, air);
+      air.gain.value = 4.5;
+      low.gain.value = -2.5;
+      this.music = G(0.4, low);
+      this.spectrum = c.createAnalyser();
+      this.spectrum.fftSize = 512;
+      this.spectrum.smoothingTimeConstant = 0.72;
+      this.level.connect(this.spectrum);
+
+      // reverb and a ping-pong echo at a dotted eighth
+      const hall = c.createConvolver();
+      hall.buffer = this.kit.hall;
+      hall.connect(G(0.62, this.music));
+      this.hall = G(1, hall);
+      this.echo = G(1);
+      this.dl = c.createDelay(2);
+      this.dr = c.createDelay(2);
+      const tone = F('lowpass', 3000, 0.5, this.dl),
+        cut = F('highpass', 320, 0.5, tone);
+      this.echo.connect(cut);
+      this.dl.connect(this.dr);
+      this.dr.connect(G(0.4, cut));
+      this.dl.connect(P(-0.75, G(0.8, this.music)));
+      this.dr.connect(P(0.75, G(0.8, this.music)));
+      this.setTempo(104, 0);
+
+      this.duck = G(1, this.music); // everything tonal breathes with the kick
+      this.drums = G(0.74, this.music);
+      this.drums.connect(G(0.05, this.hall));
+      this.bass = G(0.4, this.duck);
+      this.pads = G(0.27, this.duck);
+      this.pads.connect(G(0.3, this.hall));
+      for (const [rate, base, side] of [
+        [0.31, 0.013, -0.8],
+        [0.43, 0.017, 0.8],
+      ]) {
+        // chorus
+        const d = c.createDelay(0.1),
+          lfo = c.createOscillator();
+        d.delayTime.value = base;
+        lfo.frequency.value = rate;
+        lfo.connect(G(0.0032, d.delayTime));
+        lfo.start();
+        this.pads.connect(d);
+        d.connect(P(side, G(0.7, this.duck)));
+      }
+      this.arp = G(0.66, this.duck);
+      this.arp.connect(G(0.42, this.echo));
+      this.arp.connect(G(0.22, this.hall));
+      this.sfx = G(0.27, this.master);
+      this.sfx.connect(G(0.3, this.hall));
+      this.sfx.connect(G(0.22, this.echo));
+
+      // lead: one voice that glides, so its oscillators never stop
+      this.leadOut = G(0.2, G(1, this.duck));
+      this.leadOut.connect(G(0.5, this.echo));
+      this.leadOut.connect(G(0.4, this.hall));
+      this.leadAmp = G(0);
+      this.leadCut = F('lowpass', 1800, 1.2, this.leadAmp);
+      this.leadAmp.connect(this.leadOut);
+      const vib = c.createOscillator();
+      vib.frequency.value = 5.4;
+      vib.start();
+      this.vib = G(0);
+      vib.connect(this.vib);
+      this.leadOsc = [
+        ['sawtooth', 1, -6, 0.5],
+        ['sawtooth', 1, 7, 0.5],
+        ['square', 0.5, 0, 0.22],
+      ].map(([type, mul, cents, g]) => {
+        const o = c.createOscillator();
+        o.type = type;
+        o.detune.value = cents;
+        o.frequency.value = 440 * mul;
+        this.vib.connect(o.detune);
+        o.connect(G(g, this.leadCut));
+        o.start();
+        return { o, mul };
+      });
+      this.held = [];
+    }
+
+    setTempo(bpm, t) {
+      const d = (60 / bpm) * 0.75;
+      for (const n of [this.dl, this.dr]) t ? n.delayTime.setTargetAtTime(d, t, 0.08) : (n.delayTime.value = d);
+    }
+
+    hit(name, t, v = 1, rate = 1, to = this.drums) {
+      const s = this.c.createBufferSource(),
+        g = this.G(v, to);
+      s.buffer = this.kit[name];
+      s.playbackRate.value = rate;
+      s.connect(g);
+      s.start(t);
+      this.unplug(s, g);
+      return s;
+    }
+    kick(t, v) {
+      this.hit('kick', t, v);
+      const g = this.duck.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(1, t);
+      g.linearRampToValueAtTime(1 - 0.66 * v, t + 0.012);
+      g.setTargetAtTime(1, t + 0.05, 0.085);
+    }
+    osc(type, f, cents, t, end, to) {
+      const o = this.c.createOscillator();
+      o.type = type;
+      o.frequency.value = f;
+      o.detune.value = cents;
+      o.connect(to);
+      o.start(t);
+      o.stop(end);
+      return o;
+    }
+    // A finished voice stays wired in, and keeps costing, until it is unplugged.
+    unplug(src, ...nodes) {
+      src.onended = () => nodes.forEach(n => n.disconnect());
+    }
+
+    bassNote(t, m, dur, v, open) {
+      const a = this.G(0, this.bass),
+        f = this.F('lowpass', 300, 3.2, a),
+        f2 = this.F('lowpass', 2600, 0.5, f),
+        end = t + dur + 0.12;
+      const peak = 520 + 1500 * open;
+      f.frequency.setValueAtTime(peak, t);
+      f.frequency.setTargetAtTime(230 + 260 * open, t + 0.008, 0.055 + 0.05 * open);
+      a.gain.setValueAtTime(0, t);
+      a.gain.linearRampToValueAtTime(v, t + 0.004);
+      a.gain.setTargetAtTime(v * 0.62, t + 0.03, 0.09);
+      a.gain.setTargetAtTime(0, t + dur - 0.012, 0.016);
+      this.osc('sawtooth', mtof(m + 12), -7, t, end, this.G(0.42, f2));
+      this.osc('sawtooth', mtof(m + 12), 8, t, end, this.G(0.42, f2));
+      this.osc('square', mtof(m), 0, t, end, this.G(0.3, f2));
+      this.unplug(this.osc('sine', mtof(m), 0, t, end, this.G(0.62, a)), a, f, f2);
+    }
+    padChord(t, notes, dur, v, bright) {
+      const a = this.G(0, this.pads),
+        f = this.F('lowpass', 500, 0.6, a),
+        end = t + dur + 1.1;
+      f.frequency.setValueAtTime(420 + 500 * bright, t);
+      f.frequency.linearRampToValueAtTime(900 + 2300 * bright, t + dur * 0.6);
+      f.frequency.setTargetAtTime(700, t + dur, 0.3);
+      a.gain.setValueAtTime(0, t);
+      a.gain.linearRampToValueAtTime(v, t + 0.16);
+      a.gain.setValueAtTime(v, t + dur - 0.04);
+      a.gain.setTargetAtTime(0, t + dur - 0.04, 0.2);
+      const os = [];
+      notes.forEach((m, i) => {
+        for (const c of [-9, 4, 11]) os.push(this.osc('sawtooth', mtof(m), c + i, t, end, this.G(0.2, f)));
+      });
+      this.unplug(os[0], a, f);
+      this.held = this.held.filter(h => h.end > t - 2);
+      this.held.push({ a, os, end });
+    }
+    pluck(t, m, v, bright, side) {
+      const p = this.c.createStereoPanner();
+      p.pan.value = side;
+      p.connect(this.arp);
+      const a = this.G(0, p),
+        f = this.F('lowpass', 900, 2.6, a),
+        end = t + 0.42;
+      f.frequency.setValueAtTime(900 + 4600 * bright, t);
+      f.frequency.setTargetAtTime(480 + 500 * bright, t, 0.06);
+      a.gain.setValueAtTime(0, t);
+      a.gain.linearRampToValueAtTime(v, t + 0.003);
+      a.gain.setTargetAtTime(0, t + 0.03, 0.075);
+      this.osc('sawtooth', mtof(m), -4, t, end, this.G(0.55, f));
+      this.unplug(this.osc('square', mtof(m), 5, t, end, this.G(0.35, f)), p, a, f);
+    }
+    lead(t, m, dur, v, bright) {
+      for (const { o, mul } of this.leadOsc) o.frequency.setTargetAtTime(mtof(m) * mul, t, 0.014);
+      const g = this.leadAmp.gain,
+        f = this.leadCut.frequency,
+        w = this.vib.gain;
+      g.setTargetAtTime(v, t, 0.01);
+      g.setTargetAtTime(v * 0.7, t + 0.09, 0.2);
+      g.setTargetAtTime(0, t + dur - 0.03, 0.05);
+      f.setTargetAtTime(2300 + 2600 * bright, t, 0.012);
+      f.setTargetAtTime(1500 + 1100 * bright, t + 0.06, 0.22);
+      w.setTargetAtTime(0, t, 0.008);
+      w.setTargetAtTime(11, t + 0.2, 0.14);
+    }
+    riser(t, dur, v) {
+      const s = this.c.createBufferSource(),
+        a = this.G(0, this.music),
+        f = this.F('bandpass', 400, 1.3, a);
+      s.buffer = this.kit.noise;
+      s.loop = true;
+      s.connect(f);
+      a.connect(this.G(0.3, this.hall));
+      f.frequency.setValueAtTime(320, t);
+      f.frequency.exponentialRampToValueAtTime(7200, t + dur);
+      a.gain.setValueAtTime(0, t);
+      a.gain.linearRampToValueAtTime(v, t + dur * 0.96);
+      a.gain.linearRampToValueAtTime(0, t + dur);
+      s.start(t);
+      s.stop(t + dur + 0.05);
+    }
+
+    // — effects, all tuned to whatever chord is sounding —
+    bell(t, m, v, to = this.sfx) {
+      const f = mtof(m),
+        a = this.G(0, to),
+        car = this.osc('sine', f, 0, t, t + 0.9, a),
+        idx = this.G(0, car.frequency);
+      this.unplug(car, a, idx);
+      this.osc('sine', f * 3.01, 0, t, t + 0.5, idx);
+      this.osc('sine', f * 2, 3, t, t + 0.5, this.G(0.25, a));
+      idx.gain.setValueAtTime(f * 3.2, t);
+      idx.gain.setTargetAtTime(f * 0.1, t, 0.05);
+      a.gain.setValueAtTime(0, t);
+      a.gain.linearRampToValueAtTime(v, t + 0.002);
+      a.gain.setTargetAtTime(0, t + 0.01, 0.13);
+    }
+    eat(t, pad, combo, step) {
+      const n = chordTones(pad, 72, 12),
+        i = Math.min(combo - 1, 7);
+      this.bell(t, n[i], 0.5);
+      this.bell(t + step, n[i + 2], 0.36);
+      const a = this.G(0, this.sfx),
+        o = this.osc('sine', 260, 0, t, t + 0.16, a); // the gulp
+      o.frequency.setValueAtTime(190, t);
+      o.frequency.exponentialRampToValueAtTime(620, t + 0.07);
+      a.gain.setValueAtTime(0.42, t);
+      a.gain.setTargetAtTime(0, t + 0.03, 0.028);
+    }
+    gem(t, pad, step) {
+      chordTones(pad, 69, 10).forEach((m, i) => this.bell(t + (i * step) / 2, m, 0.34));
+      this.hit('crash', t, 0.35, 1.3, this.sfx);
+    }
+    shimmer(t, pad) {
+      chordTones(pad, 84, 4).forEach((m, i) => this.bell(t + i * 0.05, m, 0.1));
+    }
+    drip(t, k) {
+      const a = this.G(0, this.sfx),
+        f = 520 + 240 * k,
+        o = this.osc('sine', f, 0, t, t + 0.12, a);
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 2.1, t + 0.05);
+      a.gain.setValueAtTime(0, t);
+      a.gain.linearRampToValueAtTime(0.085, t + 0.004);
+      a.gain.setTargetAtTime(0, t + 0.012, 0.018);
+    }
+    splash(t, v) {
+      const s = this.c.createBufferSource(),
+        a = this.G(0, this.sfx),
+        f = this.F('bandpass', 900, 0.7, a);
+      s.buffer = this.kit.noise;
+      s.connect(f);
+      f.frequency.setValueAtTime(500, t);
+      f.frequency.exponentialRampToValueAtTime(2600, t + 0.12);
+      f.frequency.exponentialRampToValueAtTime(500, t + 0.6);
+      a.gain.setValueAtTime(0, t);
+      a.gain.linearRampToValueAtTime(v, t + 0.03);
+      a.gain.setTargetAtTime(0, t + 0.08, 0.13);
+      s.start(t, Math.random());
+      s.stop(t + 1);
+    }
+    boom(t) {
+      const a = this.G(0, this.sfx),
+        o = this.osc('sine', 120, 0, t, t + 1.6, a);
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(29, t + 0.7);
+      a.gain.setValueAtTime(1.25, t);
+      a.gain.setTargetAtTime(0, t + 0.12, 0.3);
+      this.hit('crash', t, 0.7, 0.62, this.sfx);
+      this.hit('snare', t, 0.8, 0.6, this.sfx);
+    }
+
+    // — transport —
+    tapeStop(t, dur) {
+      // delay grows as t²/2T, so playback speed falls from 1 to 0
+      const n = 64,
+        curve = Float32Array.from({ length: n }, (_, i) => (dur * (i / (n - 1)) ** 2) / 2),
+        d = this.tape.delayTime,
+        g = this.level.gain;
+      d.cancelScheduledValues(t);
+      d.setValueCurveAtTime(curve, t, dur);
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(1, t);
+      g.setValueAtTime(1, t + dur * 0.55);
+      g.linearRampToValueAtTime(0, t + dur);
+      this.hush(t + dur);
+      const back = t + dur + 0.12;
+      d.setValueAtTime(0, back);
+      g.setValueAtTime(0, back + 0.3);
+      g.linearRampToValueAtTime(1, back + 0.5);
+    }
+    hush(t) {
+      for (const h of this.held)
+        if (h.end > t) {
+          h.a.gain.cancelScheduledValues(t);
+          h.a.gain.setTargetAtTime(0, t, 0.04);
+          h.os.forEach(o => {
+            try {
+              o.stop(t + 0.4);
+            } catch {}
+          });
+        }
+      this.held = [];
+      this.leadAmp.gain.cancelScheduledValues(t);
+      this.leadAmp.gain.setTargetAtTime(0, t, 0.03);
+    }
+    underwater(on, t) {
+      const f = this.muffle.frequency;
+      f.cancelScheduledValues(t);
+      f.setTargetAtTime(on ? 380 : this.open, t, on ? 0.12 : 0.25);
+    }
+  }
+
+  /* One step of the arrangement. `band` may be null: the beat still drives the picture
+   before the browser lets us make a sound. Returns what hit, for the visuals. */
+  function conduct(mode, n, t, len, band, hype) {
+    const bar = Math.floor(n / 16),
+      s = ((n % 16) + 16) % 16,
+      hits = { kick: 0, snare: 0, bar: s === 0 };
+    const tones = pad => chordTones(pad, 64, 9);
+    if (mode === 'count') {
+      // the bar (or half bar) before the snake moves; n runs up to 0
+      const pad = CHORDS.E,
+        left = -n;
+      if (band) {
+        const x = tones(pad);
+        band.pluck(t, x[(16 - left) % 8] + (left <= 8 ? 12 : 0), 0.5, 0.25 + 0.6 * (1 - left / 16), left % 2 ? 0.4 : -0.4);
+        if (left <= 8) band.hit(left > 5 ? 'tom1' : left > 3 ? 'tom2' : 'tom3', t, left % 2 ? 0.5 : 0.8);
+        if (left <= 2) band.hit('snare', t, 0.7);
+      }
+      hits.kick = left % 4 === 0 ? 0.8 : 0;
+      hits.snare = left <= 2 ? 0.6 : 0;
+      return hits;
+    }
+    if (mode === 'idle') {
+      const pad = chordAt('idle', bar, s);
+      if (band) {
+        if (s === 0 && bar % 2 === 0) band.padChord(t, pad.slice(1), len * 31, 0.85, 0.3);
+        if (s % 2 === 0) {
+          const x = tones(pad.slice(1));
+          band.pluck(t, x[[0, 2, 3, 4, 6, 4, 3, 2][s >> 1]], 0.42, 0.2 + 0.25 * (0.5 - 0.5 * Math.cos((n / 128) * Math.PI)), s % 4 ? 0.45 : -0.45);
+        }
+        if (s % 8 === 0) band.bassNote(t, pad[0], len * 5, 0.5, 0.05);
+        if (s % 4 === 0) band.hit('kick', t, 0.32);
+      }
+      hits.kick = s % 4 === 0 ? 0.55 : 0;
+      return hits;
+    }
+
+    const [part, sung] = partAt(bar),
+      b8 = bar & 7,
+      chord = chordAt(part, bar, s),
+      pad = chord.slice(1),
+      split = PARTS[part].chords[b8].includes(' ');
+    const chorus = part === 'chorus',
+      bridge = part === 'bridge',
+      fill = b8 === 7,
+      build = bridge && b8 >= 4;
+
+    // drums
+    let k = 0,
+      sn = 0;
+    if (bridge) {
+      if (build && s % 4 === 0) k = 0.7;
+      if (b8 === 6 && s % 4 === 2) sn = 0.28;
+      if (b8 === 7) sn = s < 8 ? (s % 2 ? 0 : 0.35 + s * 0.02) : 0.4 + (s - 8) * 0.06;
+    } else {
+      if (chorus || sung) k = s % 4 === 0 ? 1 : 0;
+      else k = s === 0 || s === 8 || s === 10 ? 1 : 0;
+      if (b8 % 4 === 3 && s === 14) k = 0.8;
+      if (s === 4 || s === 12) sn = 1;
+    }
+    hits.kick = k;
+    hits.snare = sn;
+    if (band) {
+      if (k) band.kick(t, k);
+      if (sn) {
+        band.hit('snare', t, sn * 0.82);
+        if (chorus && sn === 1) band.hit('clap', t, 0.4);
+      }
+      if (fill && !bridge) {
+        const f = { 8: 'tom1', 10: 'tom1', 11: 'tom1', 13: 'tom2', 14: 'tom3', 15: 'tom3' }[s];
+        if (f) band.hit(f, t, s % 2 ? 0.62 : 0.85);
+      }
+      if (!bridge || build) {
+        if (s % 2 === 0) band.hit('hat', t, s % 4 ? 0.7 : 0.42);
+        else if (hype > 0.3 || chorus) band.hit('hat', t, 0.28 + 0.14 * hype);
+      }
+      if ((chorus || hype > 0.55) && s % 4 === 2) band.hit('open', t, 0.3);
+      if (s === 0 && b8 === 0) band.hit('crash', t, 0.62);
+      if (bridge && b8 === 6 && s === 0) band.riser(t, len * 32, 0.2);
+
+      // harmony
+      if (s === 0 || (split && s === 8))
+        band.padChord(t, pad, len * (split ? 8 : 16) * 0.98, bridge ? 1 : 0.78, bridge ? 0.35 + (0.5 * b8) / 7 : 0.42 + 0.4 * hype);
+      if (bridge) {
+        if (s % 8 === 0) band.bassNote(t, chord[0], len * 7.4, 0.8, build ? 0.5 : 0.12);
+      } else {
+        const o = BASS[chorus || hype > 0.75 ? 'chorus' : 'verse'][s];
+        if (o !== undefined)
+          band.bassNote(
+            t,
+            chord[0] + o,
+            len * (chorus ? 0.8 : 1.45),
+            s % 4 ? 0.92 : 0.8,
+            0.22 + 0.3 * hype + (chorus ? 0.16 : 0) + (o === 12 ? 0.12 : 0),
+          );
+      }
+      const x = tones(pad),
+        a = ARP[chorus ? 'chorus' : 'verse'][s],
+        open = bridge ? 0.25 + (0.6 * b8) / 7 : 0.26 + 0.5 * hype + (bar < 8 ? (0.1 * bar) / 8 : 0.12);
+      band.pluck(t, x[a], (s % 4 ? 0.4 : 0.6) * (sung ? 0.82 : 1), open, s % 2 ? 0.5 : -0.5);
+      if (hype > 0.8 && s % 2 === 0) band.pluck(t, x[(a + 2) % 7] + 12, 0.2, 0.7, s % 4 ? -0.8 : 0.8);
+      if (sung)
+        for (const e of PARTS[part].lead[b8])
+          if (e.at === s) band.lead(t, e.midi, e.len * len * 0.94, chorus ? 1 : 0.8, 0.3 + 0.5 * hype + (chorus ? 0.2 : 0));
+    }
+    return hits;
+  }
+  /* ───────────────────────── Shaders ─────────────────────────
+   World units are board cells; the liquid surface is y = 0 and the sun sits toward −z.
+   Past the far edge of the board the floor rolls over a cylinder, so a horizon
+   appears close behind the board even though the camera looks down on it. */
+  const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+layout(std140) uniform Frame {
+  mat4 VP;
+  vec4 eye;       // xyz, time in seconds
+  vec4 dom;       // area covered by the liquid simulation: min x, min z, size x, size z
+  vec4 board;     // half width, half depth, frame power 0…1, playing 0…1
+  vec4 bnd;       // z where the floor starts to roll, curvature, mountain height, combo 0…1
+  vec4 beat;      // kick, snare, –, position in beats
+  vec4 sun;       // x, y, radius in half-screen-heights, stripe scroll
+  vec4 scr;       // aspect, horizon y, sky height, pixel height
+  vec4 head;      // snake head xyz, danger
+  vec4 pal[14];
+  vec4 ring[6];   // neon rings on the floor: x, z, radius, strength
+  vec4 ringC[6];
+  vec4 eq[4];     // 16 spectrum bands
+};
+#define T eye.w
+const float PI2 = 6.2831853;
+vec3 bend(vec3 p) {
+  float d = bnd.x - p.z; if (d <= 0.) return p;
+  float a = min(d * bnd.y, 1.75);
+  return vec3(p.x, p.y - (1. - cos(a)) / bnd.y, bnd.x - sin(a) / bnd.y);
+}
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+`;
+  const FULL =
+    HEAD +
+    `uniform float uZ; out vec2 v; void main() { v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(v * 2. - 1., uZ, 1.); }`;
+  const GRID = `// Anti-aliased grid that fades to its average instead of shimmering (after Ben Golus).
+float grid(vec2 uv, float w) {
+  vec2 d = max(vec2(length(vec2(dFdx(uv.x), dFdy(uv.x))), length(vec2(dFdx(uv.y), dFdy(uv.y)))), 1e-5);
+  vec2 dw = clamp(vec2(w), d, vec2(.5)), aa = d * 1.5, g = 1. - abs(fract(uv) * 2. - 1.);
+  vec2 l = smoothstep(dw + aa, dw - aa, g) * clamp(w / dw, 0., 1.);
+  l = mix(l, vec2(w), clamp(d * 2. - 1., 0., 1.));
+  return mix(l.x, 1., l.y);
+}
+`;
+  const frag = body => HEAD + GRID + body;
+
+  const SHADERS = {
+    /* — simulation, in board space — */
+    splat: [
+      HEAD +
+        `layout(location=0) in vec4 a; layout(location=1) in vec4 b; out vec2 q; flat out vec4 p; flat out float k;
+    void main() { q = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * 2.3; p = b; k = a.w;
+      gl_Position = vec4((a.xy + q * a.z - dom.xy) / dom.zw * 2. - 1., 0., 1.); }`,
+      frag(`in vec2 q; flat in vec4 p; flat in float k; out vec4 o;
+    void main() { float r = dot(q, q), g = max(exp(-r) - .005, 0.);
+      o = k < .5 ? vec4(p.rgb * g, 0.) : k < 1.5 ? vec4(p.x * (1. - r) * exp(-r), 0., 0., 0.) : vec4(p.xy * g + q * p.z * g, 0., 0.); }`),
+    ],
+    wave: [
+      FULL,
+      frag(`uniform sampler2D uT; uniform float uC, uDamp; in vec2 v; out vec4 o;
+    void main() { vec2 e = 1. / vec2(textureSize(uT, 0)), c = texture(uT, v).rg;
+      #define S(x, y) texture(uT, v + e * vec2(x, y)).rg
+      vec2 lap = (S(1, 0) + S(-1, 0) + S(0, 1) + S(0, -1)) * .2 + (S(1, 1) + S(-1, 1) + S(1, -1) + S(-1, -1)) * .05 - c;
+      vec2 b = smoothstep(vec2(0.), vec2(.09), v) * smoothstep(vec2(0.), vec2(.09), 1. - v);
+      float vel = (c.g + lap.x * uC + lap.y * .3) * mix(.9, uDamp, b.x * b.y);      // the last term is viscosity: it only bites on tiny waves
+      o = vec4((c.r + vel) * .9985, vel, 0., 0.); }`),
+    ],
+    advect: [
+      FULL,
+      frag(`uniform sampler2D uV, uS; uniform float uDt, uKeep; in vec2 v; out vec4 o;
+    void main() { o = texture(uS, v - uDt * texture(uV, v).xy / dom.zw) * uKeep; }`),
+    ],
+    swirl: [
+      FULL,
+      frag(`uniform sampler2D uV; uniform float uDt; in vec2 v; out vec4 o;
+    vec2 e; vec2 V(float x, float y) { return texture(uV, v + e * vec2(x, y)).xy; }
+    float curl(float x, float y) { return V(x + 1., y).y - V(x - 1., y).y - V(x, y + 1.).x + V(x, y - 1.).x; }
+    void main() { e = 1. / vec2(textureSize(uV, 0)); float c = curl(0., 0.);
+      vec2 f = vec2(abs(curl(0., 1.)) - abs(curl(0., -1.)), abs(curl(-1., 0.)) - abs(curl(1., 0.)));
+      f = f / (length(f) + 1e-4) * c * 9.;
+      o = vec4(V(0., 0.) + clamp(f * uDt, -3., 3.), 0., 0.); }`),
+    ],
+    diverge: [
+      FULL,
+      frag(`uniform sampler2D uV; in vec2 v; out vec4 o;
+    void main() { vec2 e = 1. / vec2(textureSize(uV, 0));
+      o = vec4(.5 * (texture(uV, v + vec2(e.x, 0)).x - texture(uV, v - vec2(e.x, 0)).x + texture(uV, v + vec2(0, e.y)).y - texture(uV, v - vec2(0, e.y)).y), 0, 0, 0); }`),
+    ],
+    jacobi: [
+      FULL,
+      frag(`uniform sampler2D uP, uD; in vec2 v; out vec4 o;
+    void main() { vec2 e = 1. / vec2(textureSize(uP, 0));
+      o = vec4((texture(uP, v + vec2(e.x, 0)).x + texture(uP, v - vec2(e.x, 0)).x + texture(uP, v + vec2(0, e.y)).x + texture(uP, v - vec2(0, e.y)).x - texture(uD, v).x) * .25, 0, 0, 0); }`),
+    ],
+    project: [
+      FULL,
+      frag(`uniform sampler2D uP, uV; in vec2 v; out vec4 o;
+    void main() { vec2 e = 1. / vec2(textureSize(uP, 0));
+      vec2 g = .5 * vec2(texture(uP, v + vec2(e.x, 0)).x - texture(uP, v - vec2(e.x, 0)).x, texture(uP, v + vec2(0, e.y)).x - texture(uP, v - vec2(0, e.y)).x);
+      vec2 b = smoothstep(vec2(0.), vec2(.05), v) * smoothstep(vec2(0.), vec2(.05), 1. - v);
+      o = vec4((texture(uV, v).xy - g) * b.x * b.y, 0, 0); }`),
+    ],
+
+    /* — scenery — */
+    sky: [
+      FULL,
+      frag(`in vec2 v; out vec4 o;
+    void main() {
+      vec2 n = v * 2. - 1.; n.x *= scr.x;
+      float y = n.y - scr.y, k = clamp(y / scr.z, 0., 1.);
+      vec3 c = mix(pal[3].rgb * .8, pal[2].rgb, smoothstep(0., .2, k));
+      c = mix(c, pal[1].rgb, smoothstep(.1, .55, k)); c = mix(c, pal[0].rgb, smoothstep(.4, 1., k));
+
+      vec2 q = (n - sun.xy) / sun.z; float d = length(q), aa = fwidth(d) * 1.1, out_ = max(d - 1., 0.);
+      // thin lit cloud banks
+      float w = noise(vec2(n.x * 1.7 + T * .012, y * 17.)) * .65 + noise(vec2(n.x * 4.1 - T * .02, y * 38.)) * .35;
+      float band = smoothstep(.5, .85, w) * smoothstep(.02, .14, k) * smoothstep(.8, .3, k);
+      c += band * (pal[3].rgb * .34 * exp(-out_ * .8) + pal[2].rgb * .25);
+      // stars
+      for (int i = 0; i < 2; i++) {
+        vec2 g = n * (i == 0 ? 17. : 34.), id = floor(g), f = fract(g) - .5; float r = h21(id + float(i) * 31.);
+        if (r > .8) { vec2 off = (vec2(h21(id + 7.), h21(id + 13.)) - .5) * .7; vec2 p = abs(f - off);
+          float s = smoothstep(i == 0 ? .075 : .09, 0., length(p)) + (i == 0 && r > .95 ? .9 * smoothstep(.34, 0., p.x + p.y * 9.) + .9 * smoothstep(.34, 0., p.y + p.x * 9.) : 0.);
+          c += s * (.5 + .5 * sin(T * (.7 + 2.6 * h21(id + 3.)) + r * 90.)) * smoothstep(.16, .6, k) * smoothstep(.02, .5, out_) * mix(vec3(1., .75, .95), vec3(.7, .9, 1.), h21(id + 2.)) * (i == 0 ? 1.7 : .8); }
+      }
+      // now and then a shooting star
+      float cyc = floor(T / 8.), lt = fract(T / 8.) * 8.;
+      if (lt < 1.1) { vec2 s0 = vec2((h21(vec2(cyc, 1.)) * 1.7 - .6) * scr.x, scr.y + scr.z * (.62 + .36 * h21(vec2(cyc, 2.)))), dir = normalize(vec2(-1., -.32));
+        vec2 r = n - s0 - dir * lt * 1.5; float al = dot(r, dir), ac = abs(dot(r, vec2(-dir.y, dir.x)));
+        c += vec3(1., .85, 1.) * smoothstep(-.42, 0., al) * step(al, 0.) * smoothstep(.0045, 0., ac) * smoothstep(1.1, .5, lt) * 1.6; }
+      // the sun: solid above, sliced by widening bands below
+      float z = .34 - q.y, cut = 1.;
+      if (z > 0.) { float f = z * 5.4 - sun.w, gap = min(z * .46, .62), fw = max(fwidth(z * 5.4), 1e-4); cut = smoothstep(-fw, fw, (1. - gap) * .5 - abs(fract(f) - .5)); }
+      float disc = smoothstep(aa, -aa, d - 1.) * cut;
+      vec3 body = mix(pal[5].rgb, pal[4].rgb, smoothstep(-.42, .98, q.y));
+      c += pal[5].rgb * (exp(-out_ * 3.4) * .42 + exp(-out_ * .85) * .12) * (1. + beat.x * .35);
+      c = mix(c, body * (1.25 + .16 * beat.x), disc);
+      // combo clock around the sun
+      if (bnd.w > 0. && q.y > -.1) { float a = 1. - atan(q.y, q.x) / 3.14159, w2 = smoothstep(aa * 1.5 + .016, .016 - aa, abs(d - 1.12));
+        c += w2 * (a < bnd.w ? pal[8].rgb * 1.5 : pal[8].rgb * .07) * smoothstep(0., .06, bnd.w); }
+      c += pal[3].rgb * exp(-max(y, 0.) / scr.z * 16.) * (.4 + .3 * beat.y);              // the horizon answers the snare
+      o = vec4(c, 1.); }`),
+    ],
+
+    floor: [
+      HEAD +
+        `out vec2 vP; out vec3 vW; out float vA;
+    void main() { int r = gl_VertexID >> 1; float x = (gl_VertexID & 1) == 0 ? -170. : 170.;
+      float z = r == 0 ? 120. : bnd.x - float(r - 1) / 56. * 1.7 / bnd.y;
+      vP = vec2(x, z); vA = max(bnd.x - z, 0.) * bnd.y; vW = bend(vec3(x, 0., z)); gl_Position = VP * vec4(vW, 1.); }`,
+      frag(`uniform sampler2D uWave, uDye, uLight, uRefl; in vec2 vP; in vec3 vW; in float vA; out vec4 o;
+    vec3 env(vec3 r) {            // the evening sky as the liquid sees it
+      float e = asin(clamp(r.y, -1., 1.)), k = clamp(e / 1.15, 0., 1.);
+      vec3 c = mix(pal[3].rgb * .9, pal[2].rgb, smoothstep(0., .17, k)); c = mix(c, pal[1].rgb, smoothstep(.1, .5, k)); c = mix(c, pal[0].rgb, smoothstep(.36, .95, k));
+      vec2 s = vec2(atan(r.x, -r.z) / .3, (e - .15) / .24); float d = dot(s, s);
+      return c + pal[5].rgb * exp(-d * 1.1) * .8 + mix(pal[5].rgb, pal[4].rgb, .5) * exp(-d * 4.5) * .8; }
+    void main() {
+      vec2 p = vP, uv = (p - dom.xy) / dom.zw, e = smoothstep(vec2(0.), vec2(.1), uv) * smoothstep(vec2(0.), vec2(.1), 1. - uv);
+      float in_ = e.x * e.y, h = 0.; vec2 g = vec2(0.);
+      if (in_ > 0.) { vec2 tx = 1. / vec2(textureSize(uWave, 0));
+        #define H(x, y) textureLod(uWave, uv + tx * vec2(x, y), 0.).r
+        h = H(0, 0) * in_; g = vec2(H(1, 0) - H(-1, 0), H(0, 1) - H(0, -1)) * in_ * .5 / (tx * dom.zw); }
+      vec3 toEye = eye.xyz - vW; float dist = length(toEye); vec3 V = toEye / dist;
+      float swell = .035 * smoothstep(60., 10., dist);             // never dead calm
+      g += swell * vec2(cos(p.x * 1.3 + p.y * .7 + T * .9) + .7 * cos(p.x * 2.9 - p.y * 1.7 - T * 1.3), cos(p.y * 1.7 - p.x * .5 + T * 1.1) + .7 * cos(p.y * 3.3 + p.x * 1.9 + T * .8));
+      float ca = cos(vA), sa = sin(vA); vec3 n = normalize(vec3(-g.x, 1., -g.y)); n = normalize(vec3(n.x, n.y * ca + n.z * sa, -n.y * sa + n.z * ca));
+      vec3 R = reflect(-V, n); R.y = abs(R.y);
+      float nv = max(dot(n, V), 0.), fres = mix(.2, 1., pow(1. - nv, 4.));
+      vec3 c = pal[13].rgb + env(R) * fres * .85;
+
+      vec2 rp = p - g * .55; vec2 od = max(abs(p) - board.xy, 0.); float away = length(od), beyond = max(bnd.x - p.y, 0.);
+      vec3 light = in_ > 0. ? textureLod(uLight, uv - g * .012, 0.).rgb * in_ : vec3(0.);
+      vec3 dye = in_ > 0. ? textureLod(uDye, uv - g * .02, 0.).rgb * in_ : vec3(0.);
+      float line = grid(rp + board.xy, .05);
+      vec2 near = abs(fract(rp + board.xy + .5) - .5); float halo = (exp(-near.x * 11.) + exp(-near.y * 11.)) * smoothstep(70., 12., dist);
+      float lit = mix(.42, .5, smoothstep(.05, 0., away) * board.w) * mix(1., .3, smoothstep(0., 9., away) * board.w);
+      vec3 gc = mix(pal[6].rgb, pal[7].rgb, smoothstep(6., -14., p.y)) * lit * (.82 + .35 * beat.x * exp(-away * .1));
+      c += gc * (line + halo * .13) + light * (.05 + line * 1.3 + halo * .16) + dye * (.42 + line * .7);
+      // crests catch the neon
+      float crest = max(h - .02, 0.); c += (pal[7].rgb + pal[8].rgb) * crest * crest / (crest * crest + .16) * .42;
+      for (int i = 0; i < 6; i++) if (ring[i].w > .003) { float d = abs(length(p - ring[i].xy + g * .5) - ring[i].z);
+        c += ringC[i].rgb * ring[i].w * (exp(-d * d * 70.) + .22 * exp(-d * 4.)); }
+
+      vec2 suv = gl_FragCoord.xy / vec2(scr.w * scr.x, scr.w);
+      vec2 ruv = suv + vec2(-n.x, n.z * .8) * min(.9 / dist, .12) * mix(1.6, .6, board.w), rt = .5 / vec2(textureSize(uRefl, 0));      // low things shift less than tall ones
+      vec4 m = (textureLod(uRefl, ruv + rt, 0.) + textureLod(uRefl, ruv - rt, 0.) + textureLod(uRefl, ruv + vec2(rt.x, -rt.y), 0.) + textureLod(uRefl, ruv - vec2(rt.x, -rt.y), 0.)) * .25;
+      c = c * (1. - m.a * .55) + m.rgb * mix(.34, .8, fres);
+      float fog = smoothstep(0., 1., vA / max(acos(clamp(1. / (1. + eye.y * bnd.y), 0., 1.)), .1)) * .5;
+      c = mix(c, pal[3].rgb * .55 + pal[2].rgb * .35, fog);
+      o = vec4(c, 1.); }`),
+    ],
+
+    land: [
+      HEAD +
+        `layout(location=0) in vec2 a; out vec2 vG; out vec3 vW; out float vH;
+    float height(vec2 g) {
+      float z = g.y - board.y, x = g.x, beyond = max(-g.y, 0.), valley = mix(board.x + 3., 5.5, smoothstep(0., 9., beyond));
+      float m = smoothstep(valley, valley + 11., abs(x)) * smoothstep(1., -3., g.y - 2. * board.y + 6.);
+      if (m <= 0.) return -.12;
+      float r = noise(g * .21 + 3.) * .62 + noise(g * .47 + 9.) * .25 + h21(g + 1.7) * .22;
+      int b = int(clamp((abs(x) - 5.) * .42, 0., 15.)); float e = eq[b >> 2][b & 3];
+      return m * r * r * 1.7 * bnd.z * (1. + e * .55) * smoothstep(1.3, .7, (bnd.x - z) * bnd.y) - .12 * (1. - m); }
+    void main() { vec2 w = vec2(a.x + fract(board.x), a.y - board.y); float h = height(a);
+      vG = a; vH = h / max(bnd.z, .01); vW = bend(vec3(w.x, h, w.y)); gl_Position = VP * vec4(vW, 1.); }`,
+      frag(`in vec2 vG; in vec3 vW; in float vH; out vec4 o;
+    void main() { vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, eye.xyz - vW) < 0.) n = -n;
+      vec3 L = normalize(vec3(-vW.x * .06, .55, -1.)); float lit = max(dot(n, L), 0.);
+      float l = grid(vG, .07); vec2 near = abs(fract(vG + .5) - .5); float halo = exp(-near.x * 9.) + exp(-near.y * 9.);
+      if ((bnd.x - vW.z) * bnd.y > .97) discard; float far = clamp((bnd.x - vW.z) * bnd.y * .8, 0., 1.);
+      vec3 c = pal[13].rgb + pal[1].rgb * .22 + pal[2].rgb * lit * .32 + pal[3].rgb * pow(lit, 5.) * .22;
+      vec3 lc = mix(pal[6].rgb, pal[7].rgb, clamp(vH * 1.9 + far * .4, 0., 1.));
+      c += lc * (l * (.62 + .5 * vH + .3 * beat.x) + halo * .07);
+      c = mix(c, pal[2].rgb * .6 + pal[3].rgb * .25, far * .34);
+      o = vec4(c, 1.); }`),
+    ],
+
+    palm: [
+      HEAD +
+        `uniform vec4 uP; uniform float uM; out vec2 v; flat out float vS;
+    void main() { v = vec2(gl_VertexID & 1, gl_VertexID >> 1); float y = v.y;
+      vec3 b = bend(vec3(uP.x, 0., uP.y)); float s = abs(uP.z);
+      vec3 w = b + vec3((v.x - .5) * uP.z * .82 + sin(T * .8 + uP.x) * .035 * s * y * y + uP.w * s * y * y, y * s, 0.);
+      vS = -sign(uP.x) * sign(uP.z); w.y = b.y + (w.y - b.y) * uM; gl_Position = VP * vec4(w, 1.); }`,
+      frag(`uniform sampler2D uT; in vec2 v; flat in float vS; out vec4 o;
+    void main() { float a = texture(uT, vec2(v.x, 1. - v.y)).a, b = texture(uT, vec2(v.x + vS * .016, 1. - v.y - .008)).a;
+      vec3 c = pal[13].rgb * .8 + (pal[3].rgb * .8 + pal[7].rgb * .5) * clamp(a - b, 0., 1.) * .9;
+      o = vec4(c * a, a); }`),
+    ],
+
+    /* — neon tube: the snake and the frame — */
+    tube: [
+      HEAD +
+        `uniform sampler2D uSpine; uniform int uN; uniform float uM, uKind; out vec3 vN, vW; out vec4 vD; out float vY, vG;
+    vec4 P(int i) { return texelFetch(uSpine, ivec2(clamp(i, 0, uN - 1) & 1023, clamp(i, 0, uN - 1) >> 10), 0); }
+    void main() { int r = gl_VertexID / 15, k = gl_VertexID % 15; vec4 c = P(r), f = P(r - 1), b = P(r + 1);
+      vec3 t = f.xyz - b.xyz; t = normalize(t + vec3(1e-5, 0., 0.));
+      vec3 up = normalize(mix(vec3(0, 1, 0), vec3(0, 0, 1), smoothstep(.5, 2., c.y) * step(uKind, .5)));
+      vec3 B = normalize(cross(t, up) + vec3(0., 1e-5, 1e-5)), U = cross(B, t);
+      vec4 ex = texelFetch(uSpine, ivec2(clamp(r, 0, uN - 1) & 1023, (clamp(r, 0, uN - 1) >> 10) + 4), 0);
+      float a = float(k) / 14. * PI2, d = ex.y; vec2 cs = vec2(cos(a), sin(a));
+      vec2 sq = uKind < .5 ? mix(vec2(1.), vec2(1.12, .84), smoothstep(1.3, .5, d)) : vec2(1.);
+      vec3 n = normalize(B * cs.x / sq.x + U * cs.y / sq.y);
+      float slope = clamp((f.w - b.w) / max(length(f.xyz - b.xyz), .02), -2.5, 2.5);
+      vec3 w = c.xyz + (B * cs.x * sq.x + U * cs.y * sq.y) * c.w; n = normalize(n - t * slope);
+      vY = w.y; w.y *= uM; n.y *= uM; vN = n; vW = w; vD = vec4(d, cs, c.w); vG = ex.x;
+      gl_Position = VP * vec4(bend(w), 1.); }`,
+      frag(`uniform float uM, uKind, uLen, uFade; in vec3 vN, vW; in vec4 vD; in float vY, vG; out vec4 o;
+    void main() {
+      if (uM < 0. && vY < 0.) discard;
+      vec3 N = normalize(vN), V = normalize(eye.xyz - vW); float nv = max(dot(N, V), 0.), rim = smoothstep(.02, .27, nv);
+      if (uKind > .5) {                               // the frame: lights up from the far middle toward the player
+        float at = vD.x / uLen, on = smoothstep(0., .02, board.z * 1.03 - abs(at * 2. - 1.)); if (on <= 0.) discard;
+        float near = exp(-length(vW.xz - head.xz) * .75); vec3 fc = mix(pal[12].rgb, vec3(1., .12, .1) * 1.5, near * head.w);
+        vec3 c = fc * (.9 + .5 * beat.x + near * (.8 + 2. * head.w)) * rim * 1.5 + mix(fc, vec3(1.), .55) * pow(nv, 4.) * (1.2 + near * head.w * 2.);
+        o = vec4(c * on + pal[13].rgb, 1.); return; }
+      float d = vD.x, u = clamp(d / max(uLen, 13.), 0., 1.);
+      vec3 base = u < .42 ? mix(pal[8].rgb, pal[9].rgb, u / .42) : mix(pal[9].rgb, pal[10].rgb, (u - .42) / .58);
+      float hd = smoothstep(1.02, .72, d), ang = atan(vD.y, vD.z) / PI2;            // 0 along the spine of the back
+      float s1 = abs(fract(d * 1.35 + ang * 4.) - .5), s2 = abs(fract(d * 1.35 - ang * 4.) - .5), scale = smoothstep(.02, .13, min(s1, s2));
+      scale = mix(1., scale, smoothstep(.12, .2, abs(ang)) * (1. - hd) * .55);
+      float ph = fract(beat.w * .5 - d / 15.), pulse = smoothstep(0., .1, ph) * exp(-ph * 6.) * 1.5 * (1. - hd);
+      vec3 c = base * mix(.5, 1.75, nv) * scale + mix(base, vec3(1.), .72) * pow(nv, 7.) * (.95 + pulse * 1.6 + vG * 1.8) + base * (pulse + vG) * (.3 + .7 * nv);
+      // the head is dark glass with a lit edge, so the eyes read
+      vec3 visor = pal[13].rgb * 1.5 + base * (.2 + 2.1 * pow(1. - nv, 1.4) * rim + .5 * smoothstep(.3, .5, abs(ang)));
+      c = mix(c, visor, hd * .93);
+      c *= mix(.05, 1., rim);
+      c += pal[5].rgb * pow(max(dot(N, normalize(vec3(0., .3 * uM, -1.))), 0.), 4.) * .5;
+      c += vec3(1., .95, 1.) * pow(max(dot(reflect(-V, N), normalize(vec3(-.35, uM, .25))), 0.), 70.) * 1.5;
+      o = vec4(c * uFade, 1.); }`),
+    ],
+
+    /* — little suns, eyes, and the prism — */
+    orb: [
+      HEAD +
+        `uniform vec4 uP; uniform float uM, uGrow, uKind; out vec2 q; void main() { q = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * uGrow;
+      vec3 w = bend(uP.xyz * vec3(1., uM, 1.)); if (uKind > .5) w += normalize(eye.xyz - w) * uP.w * .9; vec4 c = VP * vec4(w, 1.); vec4 e = VP * vec4(w + vec3(uP.w, 0., 0.), 1.);
+      float r = e.x / e.w - c.x / c.w; gl_Position = vec4(c.xy + q * vec2(r, r * scr.x) * c.w, c.zw); q.y *= uM; }`,
+      frag(`uniform float uKind, uAge; uniform vec4 uLook; in vec2 q; out vec4 o;
+    void main() { float d = length(q), aa = fwidth(d) * 1.2, disc = smoothstep(aa, -aa, d - 1.);
+      if (uKind > .5) {                               // eye: bright iris, slit pupil that follows the food
+        float lid = smoothstep(-.02, .1, (.72 - uLook.w * 1.8) - dot(q, vec2(uLook.z * .5, .62)));
+        vec2 e = q - uLook.xy * .3; float pupil = smoothstep(.05, -.05, length(e * vec2(2.3, 1.)) - .62);
+        vec3 c = mix(pal[11].rgb * 1.7 + .12, pal[13].rgb, pupil); c += smoothstep(.3, .0, length(q - vec2(-.35, .4))) * 1.5; c *= mix(.12, 1., lid);
+        o = vec4(c * disc, disc); return; }
+      float z = .3 - q.y, cut = 1.; if (z > 0.) { float fw = max(fwidth(z * 2.7), 1e-4); cut = smoothstep(-fw, fw, (1. - min(z * .42, .5)) * .5 - abs(fract(z * 2.7 - T * .55) - .5)); }
+      vec3 body = mix(pal[5].rgb * 1.15, pal[4].rgb * 1.25, smoothstep(-.8, .5, q.y)) + pow(max(1. - length(q - vec2(-.3, .42)), 0.), 3.) * .9;
+      vec3 c = mix(pal[5].rgb * .22, body * 1.45, cut) * disc;
+      float glow = exp(-max(d - 1., 0.) * 2.4) * (1. - disc) * .55 * smoothstep(3.4, 1.6, d);
+      float a = atan(q.y, q.x), or = abs(d - 1.55 - .06 * sin(a * 3. + T * 2.)); glow += smoothstep(aa * 1.5 + .03, .0, or) * (.35 + .65 * smoothstep(.2, 1., cos(a * 2. - T * 3.4))) * .9;
+      o = vec4((c + pal[11].rgb * glow * (1. + beat.x * .7)) * uAge, disc * uAge); }`),
+    ],
+    gem: [
+      HEAD +
+        `uniform vec4 uP; uniform float uM; out vec3 vB, vN, vW; flat out float vF;
+    const vec3 C[6] = vec3[6](vec3(0, 1.35, 0), vec3(1, 0, 0), vec3(0, 0, 1), vec3(-1, 0, 0), vec3(0, 0, -1), vec3(0, -1.35, 0));
+    const int I[24] = int[24](0,1,2, 0,2,3, 0,3,4, 0,4,1, 5,2,1, 5,3,2, 5,4,3, 5,1,4);
+    void main() { int f = gl_VertexID / 3, k = gl_VertexID % 3; float a = T * 1.7, s = sin(a), c = cos(a); mat3 R = mat3(c, 0, s, 0, 1, 0, -s, 0, c);
+      vec3 p = R * C[I[gl_VertexID]], x = R * C[I[f * 3]], y = R * C[I[f * 3 + 1]], z = R * C[I[f * 3 + 2]];
+      vB = vec3(k == 0, k == 1, k == 2); vN = normalize(x + y + z); vF = float(f); vec3 w = uP.xyz + p * uP.w; w.y *= uM; vN.y *= uM; vW = w; gl_Position = VP * vec4(bend(w), 1.); }`,
+      frag(`uniform float uAge; in vec3 vB, vN, vW; flat in float vF; out vec4 o;
+    void main() { vec3 fw = fwidth(vB), e3 = smoothstep(fw * .4, fw * 2.2 + .015, vB); float e = 1. - min(e3.x, min(e3.y, e3.z)), gl = exp(-min(vB.x, min(vB.y, vB.z)) * 9.);
+      vec3 V = normalize(eye.xyz - vW); float nv = abs(dot(vN, V));
+      vec3 hue = .5 + .5 * cos(PI2 * (vec3(0., .33, .67) + vF * .11 + nv * .7 + T * .25)); hue *= hue;
+      vec3 c = hue * (.2 + .8 * pow(nv, 3.)) + (e * 2.1 + gl * .7) * mix(hue, vec3(1.), .6);
+      o = vec4(c * uAge, (.35 + .6 * e) * uAge); }`),
+    ],
+
+    dust: [
+      HEAD +
+        `layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; uniform float uM, uPx; out vec2 q; flat out vec4 vC; flat out float vL;
+    void main() { vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vec3 p = a.xyz, w = p - b.xyz * b.w; p.y *= uM; w.y *= uM;
+      vec4 c0 = VP * vec4(bend(p), 1.), c1 = VP * vec4(bend(w), 1.); vec2 A = vec2(scr.x, 1.);
+      if (c0.w < .2 || c1.w < .2 || (uM < 0. && a.y < .02)) { gl_Position = vec4(2., 2., 2., 1.); q = vec2(0.); vC = vec4(0.); vL = 0.; return; }
+      vec2 s0 = c0.xy / c0.w * A, s1 = c1.xy / c1.w * A, d = s0 - s1; float L = length(d); vec2 u = L > 1e-5 ? d / L : vec2(1., 0.), n = vec2(-u.y, u.x);
+      float r = a.w * uPx / c0.w, m = 1.35 * 2. / scr.w, f = min(r / m, 1.); r = max(r, m);
+      vec2 pos = mix(s1, s0, k.x * .5 + .5) + (u * k.x + n * k.y) * r; vL = L * .5 / r; q = vec2(k.x * (vL + 1.), k.y);
+      vC = vec4(c.rgb * c.a * f / (1. + vL * .35), 1.); gl_Position = vec4(pos / A * c0.w, c0.zw); }`,
+      frag(`in vec2 q; flat in vec4 vC; flat in float vL; out vec4 o;
+    void main() { float d = length(vec2(max(abs(q.x) - vL, 0.), q.y)); if (d > 1.) discard; float g = 1. - d; g *= g; o = vec4(vC.rgb * (g * .7 + g * g * g * 2.2), 0.); }`),
+    ],
+
+    /* — finishing — */
+    down: [
+      FULL,
+      frag(`uniform sampler2D uT; uniform float uCut; in vec2 v; out vec4 o;
+    vec3 S(vec2 p) { vec3 c = min(texture(uT, p).rgb, vec3(24.)); if (uCut > 0.) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uCut * .35, uCut * 2., l) / (1. + l * .08); } return c; }
+    void main() { vec2 h = .5 / vec2(textureSize(uT, 0)) * 2.; o = vec4((S(v) * 4. + S(v - h) + S(v + h) + S(v + vec2(h.x, -h.y)) + S(v + vec2(-h.x, h.y))) / 8., 1.); }`),
+    ],
+    up: [
+      FULL,
+      frag(`uniform sampler2D uT; uniform float uGain; in vec2 v; out vec4 o;
+    void main() { vec2 h = .5 / vec2(textureSize(uT, 0)); vec3 s = texture(uT, v + vec2(-h.x * 2., 0.)).rgb + texture(uT, v + vec2(h.x * 2., 0.)).rgb + texture(uT, v + vec2(0., h.y * 2.)).rgb + texture(uT, v - vec2(0., h.y * 2.)).rgb;
+      s += 2. * (texture(uT, v + h).rgb + texture(uT, v - h).rgb + texture(uT, v + vec2(h.x, -h.y)).rgb + texture(uT, v + vec2(-h.x, h.y)).rgb); o = vec4(s / 12. * uGain, 1.); }`),
+    ],
+    finish: [
+      FULL,
+      frag(`uniform sampler2D uS, uB; uniform vec4 uShock[3]; uniform float uGlow, uSplit, uDim; in vec2 v; out vec4 o;
+    void main() { vec2 uv = v, A = vec2(scr.x, 1.);
+      for (int i = 0; i < 3; i++) if (uShock[i].w > .001) { vec2 d = (v - uShock[i].xy) * A; float r = length(d) + 1e-4, w = (r - uShock[i].z) / .06; uv -= d / r / A * exp(-w * w) * uShock[i].w; }
+      vec2 c = uv - .5, ca = c * dot(c, c) * uSplit;
+      vec3 s = vec3(texture(uS, uv + ca).r, texture(uS, uv).g, texture(uS, uv - ca).b);
+      s += vec3(texture(uB, uv + ca * 2.).r, texture(uB, uv).g, texture(uB, uv - ca * 2.).b) * uGlow;
+      s *= mix(1., .42, smoothstep(.35, 1.05, length(c * vec2(1.05, 1.15)) * 1.25)); s *= uDim;
+      s *= 1.35; float m = max(max(s.r, max(s.g, s.b)), 1e-4), k = (1. - exp(-m)) / m;            // keep the hue; only the hottest light goes white
+      s = mix(1. - exp(-s), s * k, .72); s = mix(s, vec3(max(s.r, max(s.g, s.b))), smoothstep(2.2, 9., m) * .55);
+      s = pow(s, vec3(1. / 2.2));
+      s *= 1. - .045 * (.5 + .5 * cos(gl_FragCoord.y * 3.14159));                       // a breath of scanline
+      s += (h21(gl_FragCoord.xy + fract(T) * 61.) - .5) * .018;                          // grain also hides banding
+      o = vec4(s, 1.); }`),
+    ],
+  };
+
+  /* ───────────────────────── Camera ───────────────────────── */
+  const TANF = Math.tan((20 * Math.PI) / 180); // half of a 40° vertical field of view
+
+  // Where the rolled-away floor meets the sky, in half-screen-heights from the centre.
+  function horizonOf(cam, z0) {
+    const h = cam.dist * Math.sin(cam.pitch) + cam.ty,
+      D = cam.tz + cam.dist * Math.cos(cam.pitch) - z0,
+      R = 1 / cam.roll;
+    const th = Math.acos(clamp(R / Math.hypot(h + R, D), -1, 1)) - Math.atan2(D, h + R);
+    return Math.tan(cam.pitch - th) / TANF;
+  }
+  function viewProjection(out, cam, aspect, tilt = 0, ox = 0, oy = 0) {
+    const s = Math.sin(cam.pitch),
+      c = Math.cos(cam.pitch),
+      cr = Math.cos(tilt),
+      sr = Math.sin(tilt);
+    const r = [cr, c * sr, -s * sr],
+      u = [-sr, c * cr, -s * cr],
+      b = [0, s, c];
+    const e = [
+      cam.tx + b[0] * cam.dist + r[0] * ox + u[0] * oy,
+      cam.ty + b[1] * cam.dist + r[1] * ox + u[1] * oy,
+      cam.tz + b[2] * cam.dist + r[2] * ox + u[2] * oy,
+    ];
+    const N = 0.3,
+      F = 420,
+      sx = 1 / (TANF * aspect),
+      sy = 1 / TANF,
+      A = (F + N) / (N - F),
+      B = (2 * F * N) / (N - F);
+    const dot = v => -(v[0] * e[0] + v[1] * e[1] + v[2] * e[2]),
+      tr = dot(r),
+      tu = dot(u),
+      tb = dot(b);
+    for (let i = 0; i < 3; i++) {
+      out[i * 4] = r[i] * sx;
+      out[i * 4 + 1] = u[i] * sy;
+      out[i * 4 + 2] = b[i] * A;
+      out[i * 4 + 3] = -b[i];
+    }
+    out[12] = tr * sx;
+    out[13] = tu * sy;
+    out[14] = tb * A + B;
+    out[15] = -tb;
+    return e;
+  }
+  const toScreen = (m, x, y, z) => {
+    const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w];
+  };
+
+  // A board of about the same area whatever the window, shaped so it fills the space below the sky.
+  // Tall windows look down more steeply, so the board fills them.
+  const TOP = 0.5,
+    BOTTOM = 0.93,
+    SIDE = 0.95;
+  const fitK = aspect => {
+    const look = (lerp(63, 47, smooth(0.45, 1.45, aspect)) * Math.PI) / 180,
+      s = Math.sin(look),
+      c = Math.cos(look),
+      kn = (BOTTOM * TANF) / (s + BOTTOM * TANF * c),
+      kf = (TOP * TANF) / (s - TOP * TANF * c);
+    return { look, s, c, kn, kf };
+  };
+  function boardFor(aspect, cssW) {
+    const { c, kn, kf } = fitK(aspect),
+      ratio = clamp((2 * (1 - kn * c) * TANF * aspect * SIDE) / (kn + kf), 0.5, 1.95),
+      area = cssW < 560 ? 262 : 330;
+    const h = clamp(Math.round(Math.sqrt(area / ratio)), 11, 24);
+    return [clamp(Math.round(area / h), 11, 26), h];
+  }
+  function camerasFor(W, H, aspect) {
+    const { look, s, c, kn, kf } = fitK(aspect),
+      z0 = -H / 2 - 2;
+    const dist = Math.max((H + 0.7) / (kn + kf), (W / 2 + 0.45) / ((1 - kn * c) * TANF * aspect * SIDE)),
+      tz = H / 2 + 0.35 - ((H + 0.7) * kn) / (kn + kf);
+    const h = dist * s,
+      D = tz + dist * c - z0,
+      th = look - Math.atan(0.63 * TANF),
+      roll = (1 - Math.cos(th)) / Math.max(h * Math.cos(th) - D * Math.sin(th), 0.5);
+    const wide = Math.min(aspect / 1.5, 1);
+    const play = { pitch: look, dist, tx: 0, ty: 0, tz, roll: clamp(roll, 0.02, 0.4), sunOff: 0.1, sunR: Math.min(0.3, aspect * 0.44), hill: 3.1 };
+    const wordW = 17,
+      reach = wordW / (2 * TANF * aspect * lerp(0.88, 0.64, wide));
+    const title = {
+      pitch: 0.115,
+      dist: reach,
+      tx: 0.15,
+      ty: lerp(2.7, 2.2, wide),
+      tz: 0,
+      roll: 0.014,
+      sunOff: 0.5,
+      sunR: Math.min(0.56, aspect * 0.62),
+      hill: lerp(9, 7, wide),
+    };
+    const over = {
+      pitch: 0.3,
+      dist: Math.max(H, W * 0.62) + 9,
+      tx: 0,
+      ty: 1.6,
+      tz: 2,
+      roll: 0.03,
+      sunOff: 0.42,
+      sunR: Math.min(0.47, aspect * 0.62),
+      hill: 6,
+    };
+    return { play, title, over };
+  }
+
+  /* ───────────────────────── Particles ───────────────────────── */
+  const SPARK = 0,
+    MOTE = 1,
+    MESSENGER = 2,
+    GATHER = 3,
+    STRIDE = 16;
+  class Dust {
+    constructor(max) {
+      this.max = max;
+      this.n = 0;
+      this.d = new Float32Array(max * STRIDE);
+      this.gpu = new Float32Array(max * 12);
+      this.drops = [];
+    }
+    add(kind, x, y, z, vx, vy, vz, ttl, size, col, gain = 1, extra = 0) {
+      if (this.n >= this.max) return;
+      const d = this.d,
+        i = this.n++ * STRIDE;
+      d[i] = x;
+      d[i + 1] = y;
+      d[i + 2] = z;
+      d[i + 3] = vx;
+      d[i + 4] = vy;
+      d[i + 5] = vz;
+      d[i + 6] = 0;
+      d[i + 7] = ttl;
+      d[i + 8] = size;
+      d[i + 9] = col[0] * gain;
+      d[i + 10] = col[1] * gain;
+      d[i + 11] = col[2] * gain;
+      d[i + 12] = kind;
+      d[i + 13] = Math.random();
+      d[i + 14] = extra;
+      d[i + 15] = 0;
+    }
+    update(dt, t, goal) {
+      const d = this.d,
+        g = this.gpu,
+        { sin, cos, exp, min, max, hypot, random } = Math;
+      this.drops.length = 0;
+      for (let k = 0; k < this.n; k++) {
+        const i = k * STRIDE,
+          kind = d[i + 12],
+          seed = d[i + 13];
+        let x = d[i],
+          y = d[i + 1],
+          z = d[i + 2],
+          vx = d[i + 3],
+          vy = d[i + 4],
+          vz = d[i + 5];
+        const life = (d[i + 6] += dt),
+          ttl = d[i + 7];
+        let dead = life >= ttl,
+          sx = vx,
+          sy = vy,
+          sz = vz,
+          stretch = 0.02;
+        if (kind === GATHER) {
+          // spiral in toward (vx, vy, vz)
+          const p = min(life / ttl, 1),
+            q = (1 - p) * (1 - p),
+            a = seed * TAU + p * 5 + d[i + 14],
+            r = q * (2.2 + seed * 1.6),
+            ox = x,
+            oy = y,
+            oz = z;
+          x = vx + cos(a) * r;
+          z = vz + sin(a) * r;
+          y = vy + q * (1.5 * seed - 0.3);
+          sx = (x - ox) / max(dt, 0.001);
+          sy = (y - oy) / max(dt, 0.001);
+          sz = (z - oz) / max(dt, 0.001);
+          if (life <= dt * 1.5) sx = sy = sz = 0;
+        } else {
+          // Arnold–Beltrami–Childress flow: divergence-free, so clouds of sparks fold instead of clumping
+          const w = kind === MOTE ? 1.5 : kind === MESSENGER ? 3 : 2.2,
+            q = 0.85;
+          const fx = sin(z * q + t) + cos(y * q * 1.3 - t * 0.7 + seed * 2),
+            fy = sin(x * q + t * 0.8) + cos(z * q * 0.9 + seed * 2),
+            fz = sin(y * q * 1.2 + t * 0.6) + cos(x * q * 1.05 - t);
+          if (kind === SPARK) {
+            vy -= 8.5 * dt;
+            const k2 = exp(-1.7 * dt);
+            vx = vx * k2 + fx * w * dt;
+            vy = vy * k2 + fy * w * 0.5 * dt;
+            vz = vz * k2 + fz * w * dt;
+            stretch = 0.035;
+          } else if (kind === MOTE) {
+            const k2 = exp(-1.4 * dt);
+            vx = vx * k2 + fx * w * dt;
+            vy = vy * k2 + (fy * 0.6 * w + 0.5) * dt;
+            vz = vz * k2 + fz * w * dt;
+            stretch = 0.03;
+          } else {
+            const p = life / ttl,
+              pull = 6 * p * p * p;
+            const gx = goal[0] - x,
+              gy = goal[1] - y,
+              gz = goal[2] - z,
+              gl = hypot(gx, gy, gz) || 1,
+              rush = 5 + 95 * p * p;
+            const k2 = exp(-(1 + pull) * dt);
+            vx = vx * k2 + ((gx / gl) * rush * pull + fx * w * (1 - p)) * dt;
+            vy = vy * k2 + ((gy / gl) * rush * pull + fy * w * (1 - p)) * dt;
+            vz = vz * k2 + ((gz / gl) * rush * pull + fz * w * (1 - p)) * dt;
+            stretch = 0.045;
+            if (gl < 2) dead = true;
+          }
+          x += vx * dt;
+          y += vy * dt;
+          z += vz * dt;
+          sx = vx;
+          sy = vy;
+          sz = vz;
+          d[i + 3] = vx;
+          d[i + 4] = vy;
+          d[i + 5] = vz;
+          if (y < 0.02 && vy < 0 && kind === SPARK) {
+            // hits the liquid: a tiny ring, and sometimes a skip
+            if (this.drops.length < 260) this.drops.push(x, z, min(0.5, -vy * 0.06) * (0.6 + d[i + 8] * 5));
+            if (seed > 0.72 && vy < -1.6) {
+              d[i + 4] = -vy * 0.42;
+              y = 0.03;
+              d[i + 13] = random() * 0.72;
+            } else dead = true;
+          }
+        }
+        d[i] = x;
+        d[i + 1] = y;
+        d[i + 2] = z;
+        if (dead) {
+          this.n--;
+          if (k < this.n) {
+            d.copyWithin(i, this.n * STRIDE, (this.n + 1) * STRIDE);
+            k--;
+          }
+          continue;
+        }
+        const p = life / ttl,
+          j = k * 12;
+        let a = min(life * 14, 1) * (1 - p) * (1 - p * p * 0.5);
+        if (kind === MOTE) a = smooth(0, 0.18, p) * smooth(1, 0.55, p) * (0.55 + 0.45 * sin(t * (2 + seed * 5) + seed * 40));
+        else if (kind === GATHER) a = 0.25 + 0.75 * p;
+        else a *= 0.72 + 0.28 * sin(t * 38 + seed * 60);
+        g[j] = x;
+        g[j + 1] = y;
+        g[j + 2] = z;
+        g[j + 3] = d[i + 8];
+        g[j + 4] = sx;
+        g[j + 5] = sy;
+        g[j + 6] = sz;
+        g[j + 7] = stretch;
+        g[j + 8] = d[i + 9];
+        g[j + 9] = d[i + 10];
+        g[j + 10] = d[i + 11];
+        g[j + 11] = a;
+      }
+    }
+  }
+  // Marks to press into the liquid: x, z, radius, kind, then four values.
+  class Splats {
+    constructor(max) {
+      this.max = max;
+      this.n = 0;
+      this.gpu = new Float32Array(max * 8);
+    }
+    add(x, z, r, kind, a, b = 0, c = 0, d = 0) {
+      if (this.n < this.max) this.gpu.set([x, z, r, kind, a, b, c, d], this.n++ * 8);
+    }
+  }
+
+  /* ───────────────────────── Renderer ───────────────────────── */
+  const RINGS = 2700,
+    SPINE_STEP = 0.13,
+    FINE = 30,
+    FINE_STEP = 0.045; // rings are packed closer around the head
+  const ringAt = (i, g) => (i < FINE ? i * FINE_STEP * g : FINE * FINE_STEP * g + (i - FINE) * SPINE_STEP);
+  const ringNear = (d, g) =>
+    d < FINE * FINE_STEP * g ? Math.round(d / (FINE_STEP * g)) : FINE + Math.round((d - FINE * FINE_STEP * g) / SPINE_STEP);
+  const AT = { VP: 0, eye: 16, dom: 20, board: 24, bnd: 28, beat: 32, sun: 36, scr: 40, head: 44, pal: 48, ring: 104, ringC: 128, eq: 152 };
+
+  function palmPicture() {
+    // one silhouette, reused at different sizes
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 640;
+    const g = c.getContext('2d'),
+      cx = 268,
+      cy = 196;
+    g.beginPath();
+    g.moveTo(222, 640);
+    g.bezierCurveTo(232, 500, 236, 330, cx - 8, cy);
+    g.lineTo(cx + 9, cy);
+    g.bezierCurveTo(258, 330, 262, 500, 262, 640);
+    g.fill();
+    for (let i = 0; i < 26; i++) {
+      const y = 636 - i * 16.6,
+        k = i / 26,
+        x = lerp(242, cx, k ** 1.5),
+        w = lerp(21, 10, k);
+      g.beginPath();
+      g.moveTo(x - w - 3, y);
+      g.lineTo(x + w + 3, y);
+      g.lineTo(x + w - 1, y + 9);
+      g.lineTo(x - w + 1, y + 9);
+      g.fill();
+    }
+    const fronds = [[-2.95, 205, 96], [-2.55, 222, 74], [-2.12, 196, 52], [-1.72, 158, 34], [-1.3, 168, 38], [-.92, 206, 58], [-.5, 226, 80], [-.12, 200, 104], [.3, 142, 120], [2.86, 148, 122], [-1.98, 120, 86], [-1.08, 124, 92]];
+    for (const [a, len, droop] of fronds) {
+      const tx = cx + Math.cos(a) * len,
+        ty = cy + Math.sin(a) * len * 0.72 + droop,
+        mx = cx + Math.cos(a) * len * 0.52,
+        my = cy + Math.sin(a) * len * 0.92 - 16;
+      const at = t => [(1 - t) ** 2 * cx + 2 * t * (1 - t) * mx + t * t * tx, (1 - t) ** 2 * cy + 2 * t * (1 - t) * my + t * t * ty];
+      g.lineWidth = 5;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(cx, cy);
+      g.quadraticCurveTo(mx, my, tx, ty);
+      g.stroke();
+      for (let t = 0.1; t < 1; t += 0.034) {
+        const [x, y] = at(t),
+          [x2, y2] = at(Math.min(t + 0.02, 1)),
+          dir = Math.atan2(y2 - y, x2 - x),
+          l = 62 * Math.sin(Math.PI * Math.min(t * 0.82 + 0.17, 1)) ** 0.8 * (len / 210);
+        for (const s of [-1, 1]) {
+          const b = dir + s * (1.02 - t * 0.5) + (s * Math.cos(dir) > 0 ? 0.16 : 0.34) * Math.sign(Math.cos(dir) || 1) * (s > 0 ? 1 : -0.2);
+          g.beginPath();
+          g.moveTo(x - 3, y);
+          g.quadraticCurveTo(x + Math.cos(b) * l * 0.6, y + Math.sin(b) * l * 0.55, x + Math.cos(b) * l, y + Math.sin(b) * l + l * 0.2);
+          g.lineTo(x + 3.5, y + 2);
+          g.fill();
+        }
+      }
+    }
+    for (const [x, y] of [
+      [-10, 9],
+      [8, 12],
+      [-1, 17],
+    ]) {
+      g.beginPath();
+      g.arc(cx + x, cy + y, 9.5, 0, TAU);
+      g.fill();
+    }
+    return c;
+  }
+
+  function makeRenderer(canvas, gl) {
+    const HALF = gl.HALF_FLOAT,
+      FORMATS = { [gl.RGBA16F]: [gl.RGBA, HALF], [gl.RG16F]: [gl.RG, HALF], [gl.R16F]: [gl.RED, HALF], [gl.RGBA32F]: [gl.RGBA, gl.FLOAT] };
+    const samples = Math.min(4, Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [0])));
+
+    // — programs —
+    const progs = {};
+    for (const k in SHADERS) {
+      const p = (progs[k] = { p: gl.createProgram() });
+      SHADERS[k].forEach((src, i) => {
+        const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        gl.attachShader(p.p, s);
+      });
+      gl.linkProgram(p.p);
+    }
+    for (const k in progs) {
+      const P = progs[k],
+        p = P.p;
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+        throw new Error(
+          k +
+            ': ' +
+            gl.getProgramInfoLog(p) +
+            gl
+              .getAttachedShaders(p)
+              .map(s => gl.getShaderInfoLog(s))
+              .join('\n'),
+        );
+      const block = gl.getUniformBlockIndex(p, 'Frame');
+      if (block !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, block, 0);
+      gl.useProgram(p);
+      P.set = {};
+      let unit = 0;
+      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+        const { name, type } = gl.getActiveUniform(p, i),
+          l = gl.getUniformLocation(p, name);
+        if (!l) continue;
+        if (type === gl.SAMPLER_2D) {
+          const u = unit++;
+          gl.uniform1i(l, u);
+          P.set[name] = t => {
+            gl.activeTexture(gl.TEXTURE0 + u);
+            gl.bindTexture(gl.TEXTURE_2D, t.tex || t);
+          };
+        } else
+          P.set[name.replace('[0]', '')] =
+            type === gl.FLOAT ? v => gl.uniform1f(l, v) : type === gl.INT ? v => gl.uniform1i(l, v) : v => gl.uniform4fv(l, v);
+      }
+    }
+    const use = (name, u) => {
+      const P = progs[name];
+      gl.useProgram(P.p);
+      for (const k in u) P.set[k]?.(u[k]);
+    };
+
+    // — textures and framebuffers —
+    const texture = (w, h, fmt, filter, data = null) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, ...FORMATS[fmt], data);
+      for (const [k, v] of [
+        [gl.TEXTURE_MIN_FILTER, filter],
+        [gl.TEXTURE_MAG_FILTER, filter],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      ])
+        gl.texParameteri(gl.TEXTURE_2D, k, v);
+      return t;
+    };
+    const target = (w, h, fmt = gl.RGBA16F, depth = false) => {
+      w = Math.max(1, Math.round(w));
+      h = Math.max(1, Math.round(h));
+      const tex = texture(w, h, fmt, gl.LINEAR),
+        fbo = gl.createFramebuffer();
+      let rb = null;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      if (depth) {
+        rb = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+      }
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return { tex, fbo, rb, w, h };
+    };
+    const drop = t => {
+      if (!t) return;
+      if (t.a) {
+        drop(t.a);
+        drop(t.b);
+        return;
+      }
+      gl.deleteTexture(t.tex);
+      gl.deleteFramebuffer(t.fbo);
+      if (t.rb) gl.deleteRenderbuffer(t.rb);
+      (t.rbs || []).forEach(r => gl.deleteRenderbuffer(r));
+    };
+    const pair = (w, h, f) => {
+      const p = {
+        a: target(w, h, f),
+        b: target(w, h, f),
+        swap() {
+          [p.a, p.b] = [p.b, p.a];
+        },
+      };
+      return p;
+    };
+    const into = t => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+      gl.viewport(0, 0, t.w, t.h);
+    };
+    const full = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // — buffers —
+    const frame = new Float32Array(168),
+      ubo = gl.createBuffer();
+    gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
+    gl.bufferData(gl.UNIFORM_BUFFER, frame.byteLength, gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, ubo);
+    const instanced = (data, vecs) => {
+      const vao = gl.createVertexArray(),
+        buf = gl.createBuffer();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+      for (let i = 0; i < vecs; i++) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, 4, gl.FLOAT, false, vecs * 16, i * 16);
+        gl.vertexAttribDivisor(i, 1);
+      }
+      return { vao, buf, vecs };
+    };
+    const drawInstances = (set, data, n) => {
+      if (!n) return;
+      gl.bindVertexArray(set.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, set.buf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * set.vecs * 4);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      gl.bindVertexArray(empty);
+    };
+    const empty = gl.createVertexArray();
+    const dust = new Dust(calm ? 3500 : 13000),
+      dustSet = instanced(dust.gpu, 3);
+    const marks = { wave: new Splats(420), flow: new Splats(64), dye: new Splats(160), light: new Splats(900) },
+      markSet = instanced(marks.light.gpu, 2);
+
+    const tubeVao = gl.createVertexArray();
+    {
+      gl.bindVertexArray(tubeVao);
+      const idx = new Uint32Array((RINGS - 1) * 84);
+      let o = 0;
+      for (let r = 0; r < RINGS - 1; r++)
+        for (let k = 0; k < 14; k++) {
+          const a = r * 15 + k,
+            b = a + 15;
+          idx[o++] = a;
+          idx[o++] = b;
+          idx[o++] = a + 1;
+          idx[o++] = a + 1;
+          idx[o++] = b;
+          idx[o++] = b + 1;
+        }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    }
+    const landVao = gl.createVertexArray();
+    let landN = 0;
+    {
+      gl.bindVertexArray(landVao);
+      const X = 60,
+        Z0 = -44,
+        Z1 = 34,
+        v = [],
+        idx = [],
+        w = 2 * X + 1;
+      for (let z = Z0; z <= Z1; z++) for (let x = -X; x <= X; x++) v.push(x, z);
+      for (let z = 0; z < Z1 - Z0; z++)
+        for (let x = 0; x < 2 * X; x++) {
+          if (Math.abs(x - X + 0.5) < 5) continue;
+          const a = z * w + x,
+            b = a + w;
+          idx.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
+      landN = idx.length;
+    }
+    gl.bindVertexArray(empty);
+
+    const palm = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, palm);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, palmPicture());
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    // — spines: 1024 rings a row; rows 0–3 hold position and radius, rows 4–7 the glow —
+    const spine = {
+      pos: new Float32Array(4096 * 4),
+      glow: new Float32Array(4096 * 4),
+      n: 0,
+      len: 1,
+      girth: 1,
+      tex: texture(1024, 8, gl.RGBA32F, gl.NEAREST),
+    };
+    const rail = { n: 0, len: 1, tex: texture(1024, 8, gl.RGBA32F, gl.NEAREST) };
+    const sendSpine = (s, pos, glow) => {
+      const rows = Math.ceil(s.n / 1024);
+      gl.bindTexture(gl.TEXTURE_2D, s.tex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, rows, gl.RGBA, gl.FLOAT, pos);
+      if (glow) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 4, 1024, rows, gl.RGBA, gl.FLOAT, glow);
+    };
+
+    let sim = null,
+      view = null,
+      palms = [],
+      debt = 0;
+    const R = {
+      frame,
+      dust,
+      marks,
+      spine,
+      shocks: new Float32Array(12),
+      glow: 1,
+      split: 0.004,
+      dim: 1,
+      orbs: [],
+      eyes: [],
+      gem: null,
+      strokes: [],
+      quality: 1,
+      bodyFade: 1,
+    };
+
+    R.setBoard = (W, H) => {
+      if (sim) for (const k of ['wave', 'flow', 'dye', 'p', 'div', 'light']) drop(sim[k]);
+      const w = W + 12,
+        h = H + 13;
+      frame.set([-W / 2 - 6, -H / 2 - 5, w, h], AT.dom);
+      sim = {
+        w,
+        h,
+        wave: pair(w * 12, h * 12, gl.RG16F),
+        flow: pair(w * 5, h * 5, gl.RG16F),
+        dye: pair(w * 11, h * 11),
+        p: pair(w * 5, h * 5, gl.R16F),
+        div: target(w * 5, h * 5, gl.R16F),
+        light: target(w * 6, h * 6),
+      };
+      // the frame: a rounded rectangle that starts and ends at the near side
+      const a = W / 2 + 0.14,
+        b = H / 2 + 0.14,
+        r = 0.55,
+        pts = [];
+      const line = (x0, z0, x1, z1) => {
+        const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.5);
+        for (let i = 0; i < n; i++) pts.push([lerp(x0, x1, i / n), lerp(z0, z1, i / n)]);
+      };
+      const arc = (cx, cz, from) => {
+        for (let i = 0; i < 8; i++) {
+          const t = from + ((i / 8) * Math.PI) / 2;
+          pts.push([cx + Math.cos(t) * r, cz + Math.sin(t) * r]);
+        }
+      };
+      line(0, b, -a + r, b);
+      arc(-a + r, b - r, Math.PI / 2);
+      line(-a, b - r, -a, -b + r);
+      arc(-a + r, -b + r, Math.PI);
+      line(-a + r, -b, a - r, -b);
+      arc(a - r, -b + r, -Math.PI / 2);
+      line(a, -b + r, a, b - r);
+      arc(a - r, b - r, 0);
+      line(a - r, b, 0, b);
+      pts.push([0, b]);
+      const data = new Float32Array(4096),
+        along = new Float32Array(4096);
+      let s = 0;
+      pts.forEach(([x, z], i) => {
+        if (i) s += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+        data.set([x, 0.05, z, 0.095], i * 4);
+        along[i * 4 + 1] = s;
+      });
+      rail.n = pts.length;
+      rail.len = s;
+      sendSpine(rail, data, along);
+      const x = W / 2,
+        z = -H / 2 - 2;
+      palms = [[-x - 3.4, z + .8, 5.6, .05], [-x - 6.4, z + 2.6, -7, -.04], [-x - 1.4, z - 2.4, -4.2, .03], [x + 3.2, z + .4, -6, -.05], [x + 6.2, z + 2.8, 7.4, .05], [x + 1.2, z - 2.6, 4, -.02]];
+    };
+
+    R.resize = () => {
+      const css = [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight],
+        dpr = Math.min(devicePixelRatio || 1, 2);
+      let k = dpr * R.quality;
+      const px = css[0] * css[1] * k * k,
+        cap = 3.9e6;
+      if (px > cap) k *= Math.sqrt(cap / px);
+      const w = Math.max(2, Math.round(css[0] * k)),
+        h = Math.max(2, Math.round(css[1] * k)),
+        ms = R.quality > 0.62 ? samples : 0;
+      if (view && view.w === w && view.h === h && view.ms === ms) return;
+      if (view) {
+        drop(view.scene);
+        drop(view.refl);
+        view.bloom.forEach(drop);
+        if (view.multi) drop(view.multi);
+      }
+      const mirror = R.quality === 1 && h < 1000 ? 0.75 : 0.5; // small pictures need a finer reflection
+      canvas.width = w;
+      canvas.height = h;
+      view = { w, h, ms, scene: target(w, h, gl.RGBA16F, !ms), refl: target(w * mirror, h * mirror, gl.RGBA16F, true), bloom: [] };
+      for (let i = 0, bw = w / 2, bh = h / 2; i < 6 && Math.min(bw, bh) > 6; i++, bw /= 2, bh /= 2) view.bloom.push(target(bw, bh));
+      if (ms) {
+        const fbo = gl.createFramebuffer(),
+          rbs = [
+            [gl.RGBA16F, gl.COLOR_ATTACHMENT0],
+            [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT],
+          ].map(([f, at]) => {
+            const r = gl.createRenderbuffer();
+            gl.bindRenderbuffer(gl.RENDERBUFFER, r);
+            gl.renderbufferStorageMultisample(gl.RENDERBUFFER, ms, f, w, h);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r);
+            return r;
+          });
+        view.multi = { fbo, rbs, w, h };
+      }
+      R.aspect = w / h;
+      R.w = w;
+      R.h = h;
+    };
+
+    const press = (set, dest) => {
+      if (!set.n) return;
+      into(dest);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      use('splat');
+      drawInstances(markSet, set.gpu, set.n);
+      gl.disable(gl.BLEND);
+      set.n = 0;
+    };
+
+    function liquid(dt) {
+      const { wave, flow, dye, p, div } = sim;
+      // ripples: the wave equation, at a fixed 120 Hz
+      press(marks.wave, wave.a);
+      debt = Math.min(debt + dt, 6 / 120);
+      const cell = sim.wave.a.w / sim.w,
+        C = (7.2 * cell) / 120;
+      for (; debt >= 1 / 120; debt -= 1 / 120) {
+        into(wave.b);
+        use('wave', { uT: wave.a, uC: Math.min((C * C * 10) / 3, 1.6), uDamp: 0.9905 });
+        full();
+        wave.swap();
+      }
+      // ink: stable fluids with vorticity, carrying the colour the snake sheds
+      const h = Math.min(dt, 1 / 30);
+      press(marks.flow, flow.a);
+      into(flow.b);
+      use('swirl', { uV: flow.a, uDt: h });
+      full();
+      flow.swap();
+      into(div);
+      use('diverge', { uV: flow.a });
+      full();
+      for (let i = 0; i < 14; i++) {
+        into(p.b);
+        use('jacobi', { uP: p.a, uD: div });
+        full();
+        p.swap();
+      }
+      into(flow.b);
+      use('project', { uP: p.a, uV: flow.a });
+      full();
+      flow.swap();
+      into(flow.b);
+      use('advect', { uV: flow.a, uS: flow.a, uDt: h, uKeep: Math.exp(-0.9 * h) });
+      full();
+      flow.swap();
+      press(marks.dye, dye.a);
+      into(dye.b);
+      use('advect', { uV: flow.a, uS: dye.a, uDt: h, uKeep: Math.exp(-1.15 * h) });
+      full();
+      dye.swap();
+    }
+
+    function actors(M) {
+      // everything drawn once upright and once mirrored
+      gl.bindVertexArray(tubeVao);
+      if (frame[AT.board + 2] > 0.001) {
+        use('tube', { uSpine: rail, uN: rail.n, uM: M, uKind: 1, uLen: rail.len, uFade: 1 });
+        gl.drawElements(gl.TRIANGLES, (rail.n - 1) * 84, gl.UNSIGNED_INT, 0);
+      }
+      if (spine.n > 1) {
+        use('tube', { uSpine: spine, uN: spine.n, uM: M, uKind: 0, uLen: spine.len / spine.girth, uFade: R.bodyFade });
+        gl.drawElements(gl.TRIANGLES, (spine.n - 1) * 84, gl.UNSIGNED_INT, 0);
+      }
+      gl.bindVertexArray(empty);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      for (const o of R.orbs) {
+        use('orb', { uP: o.p, uM: M, uKind: 0, uAge: o.a, uGrow: 3.4, uLook: [0, 0, 0, 0] });
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      if (R.gem) {
+        use('gem', { uP: R.gem.p, uM: M, uAge: R.gem.a });
+        gl.drawArrays(gl.TRIANGLES, 0, 24);
+      }
+      if (M > 0)
+        for (const e of R.eyes) {
+          use('orb', { uP: e.p, uM: M, uKind: 1, uAge: 1, uGrow: 1.15, uLook: e.look });
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      gl.blendFunc(gl.ONE, gl.ONE);
+      use('dust', { uM: M, uPx: 1 / TANF });
+      drawInstances(dustSet, dust.gpu, dust.n);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+
+    R.render = dt => {
+      gl.bindVertexArray(empty);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, frame);
+      if (spine.n > 1) sendSpine(spine, spine.pos, spine.glow);
+      if (dt > 0) liquid(dt);
+      else {
+        marks.wave.n = marks.flow.n = marks.dye.n = 0;
+      }
+      into(sim.light);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      press(marks.light, sim.light);
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      into(view.refl);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      actors(-1);
+
+      const main = view.multi || view.scene;
+      into(main);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      use('floor', { uWave: sim.wave.a, uDye: sim.dye.a, uLight: sim.light, uRefl: view.refl });
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 116);
+      gl.bindVertexArray(landVao);
+      use('land');
+      gl.drawElements(gl.TRIANGLES, landN, gl.UNSIGNED_INT, 0);
+      gl.bindVertexArray(empty);
+      use('sky', { uZ: 1 });
+      full();
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      for (const q of palms) {
+        use('palm', { uP: [q[0], q[1], ((q[2] * frame[AT.bnd + 2]) / 6.4) * 1.15, q[3]], uM: 1, uT: palm });
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      actors(1);
+      gl.disable(gl.DEPTH_TEST);
+      if (view.multi) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, view.multi.fbo);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, view.scene.fbo);
+        gl.blitFramebuffer(0, 0, view.w, view.h, 0, 0, view.w, view.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+      }
+
+      const B = view.bloom;
+      for (let i = 0; i < B.length; i++) {
+        into(B[i]);
+        use('down', { uT: i ? B[i - 1] : view.scene, uCut: i ? 0 : 0.55 });
+        full();
+      }
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      for (let i = B.length - 1; i > 0; i--) {
+        into(B[i - 1]);
+        use('up', { uT: B[i], uGain: 0.82 });
+        full();
+      }
+      gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, view.w, view.h);
+      use('finish', { uS: view.scene, uB: B[0], uShock: R.shocks, uGlow: 0.27 * R.glow, uSplit: R.split, uDim: R.dim });
+      full();
+    };
+    return R;
+  }
+
+  /* ───────────────────────── Song clock and sound ───────────────────────── */
+  const now = () => performance.now() / 1000;
+  const BASE_BPM = 104,
+    TOP_BPM = 144;
+  const clock = { t0: 0, s0: 0, bpm: BASE_BPM, rate: BASE_BPM / 15, next: 0, mode: 'idle', wanted: 0 };
+  const stepAt = t => clock.s0 + (t - clock.t0) * clock.rate;
+  const timeOf = s => clock.t0 + (s - clock.s0) / clock.rate;
+  const sound = {
+    ctx: null,
+    band: null,
+    offset: 0,
+    born: 0,
+    clock: 0,
+    moved: 0,
+    failed: false,
+    muted: !!store.get('muted', false),
+    kit: null,
+    bins: new Uint8Array(256),
+  };
+  const beats = []; // what will hit, and when, for the picture
+
+  function wakeSound() {
+    // browsers only allow this from a key press or tap
+    if (!sound.ctx) {
+      if (sound.muted || sound.failed) return;
+      let ctx;
+      try {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        sound.band = new Band(ctx, ctx.destination, (sound.kit ||= drumKit(KIT_RATE)), KIT_RATE);
+        sound.ctx = ctx;
+        const sync = () => {
+          sound.offset = ctx.currentTime - now();
+        };
+        sync();
+        sound.born = now();
+        ctx.onstatechange = () => {
+          if (ctx.state === 'running') sync();
+        };
+      } catch (e) {
+        // never fail quietly: say so in the console and on the screen
+        console.warn('The game could not start its sound.', e);
+        ctx?.close?.();
+        sound.band = null;
+        sound.failed = true;
+        showSound();
+        toast('Sound could not start');
+        return;
+      }
+    }
+    if (sound.ctx.state !== 'running') sound.ctx.resume().catch(() => {});
+  }
+  // The band, if it can be heard right now. A new context gets a moment to start. One whose clock stands still, as it can
+  // while earbuds connect, gets no notes: they would only pile up and all play at once when it moves again.
+  const live = () => (sound.band && (now() - sound.born < 0.4 || (sound.ctx.state === 'running' && now() - sound.moved < 0.25)) ? sound.band : null);
+  const heard = t => Math.max(t + sound.offset, sound.ctx.currentTime); // page time → audio time
+  const sfx = (name, ...args) => {
+    const b = live();
+    if (b) b[name](heard(now()), ...args);
+  };
+
+  function startSong(mode, t, lead, bpm = BASE_BPM) {
+    Object.assign(clock, { t0: t, s0: -lead, bpm, rate: bpm / 15, next: -lead, mode, wanted: 0 });
+    beats.length = 0;
+    live()?.setTempo(bpm, heard(t));
+  }
+  function playSong(t) {
+    if (sound.ctx) {
+      const c = sound.ctx.currentTime,
+        o = c - now();
+      if (c !== sound.clock) {
+        sound.clock = c;
+        sound.moved = now();
+      }
+      sound.offset = Math.abs(o - sound.offset) > 0.09 ? o : lerp(sound.offset, o, 0.02);
+    }
+    if (timeOf(clock.next) < t - 1) {
+      clock.next = Math.ceil(stepAt(t));
+      beats.length = 0;
+    } // back from a hidden tab: rejoin the song here
+    while (timeOf(clock.next) < t + 0.16) {
+      const n = clock.next,
+        when = timeOf(n);
+      if (clock.wanted && n >= 0 && n % 16 === 0) {
+        Object.assign(clock, { t0: when, s0: n, bpm: clock.wanted, rate: clock.wanted / 15, wanted: 0 });
+        live()?.setTempo(clock.bpm, heard(when));
+      }
+      const band = when > t - 0.06 ? live() : null,
+        mode = clock.mode === 'idle' ? 'idle' : n < 0 ? 'count' : 'play';
+      beats.push({ t: when + (sound.ctx?.outputLatency || 0), n, ...conduct(mode, n, band ? heard(when) : 0, 1 / clock.rate, band, G.hype) });
+      clock.next++;
+    }
+  }
+  const chordNow = () => {
+    const n = Math.max(0, Math.floor(stepAt(now()) + 0.3)),
+      bar = n >> 4,
+      s = n & 15;
+    return chordAt(clock.mode === 'idle' ? 'idle' : partAt(bar)[0], bar, s).slice(1);
+  };
+
+  /* ───────────────────────── State ───────────────────────── */
+  let R = null;
+  const START_LEN = 7,
+    GROW = 2,
+    COMBO_MAX = 8,
+    GIRTH = 0.335;
+  const G = {
+    mode: 'title',
+    W: 24,
+    H: 14,
+    score: 0,
+    shown: 0,
+    best: store.get('best', 0),
+    level: 1,
+    eaten: 0,
+    combo: 0,
+    comboTop: 0,
+    comboLeft: 0,
+    comboSpan: 1,
+    hype: 0,
+    food: null,
+    gem: null,
+    newBest: false,
+    since: 0,
+    hold: false,
+  };
+  const run = { cell: [0, 0], in: [1, 0], out: [1, 0], f: 0, k: 0, queue: [], seg: null, occ: null, urge: 1 };
+  const snake = { s: 0, len: 0, goal: START_LEN, girth: 0.55, bulges: [], burn: -1, look: [0, 0], tip: [0, 0, 0], dir: [1, 0, 0], neck: null };
+  const fx = {
+    kick: 0,
+    snare: 0,
+    shake: 0,
+    punch: 0,
+    danger: 0,
+    warp: 1,
+    power: 0,
+    powerGoal: 0,
+    rings: [],
+    shocks: [],
+    combo: 0,
+    stripes: 0,
+    flash: 0,
+  };
+  const pal = PALETTES[0].lin.map(c => [...c]),
+    shift = { from: null, at: 0, t: 1 };
+  let palTo = 0;
+  const cams = {},
+    cam = {},
+    camMove = { from: null, to: 'title', t: 1, dur: 1 };
+
+  const cellX = i => i + 0.5 - G.W / 2,
+    cellZ = j => j + 0.5 - G.H / 2;
+  const cellId = (i, j) => (i < 0 || j < 0 || i >= G.W || j >= G.H ? -1 : j * G.W + i);
+  const taken = (i, j, step) => {
+    const c = cellId(i, j);
+    return c < 0 || run.occ[c] > step - snake.goal;
+  };
+
+  /* The trail is the path the head has taken, stored against distance; the body is just the
+   last `len` of it. That is why the tail follows every curve exactly. */
+  const trail = {
+    cap: 9000,
+    n: 0,
+    S: new Float32Array(9000),
+    X: new Float32Array(9000),
+    Y: new Float32Array(9000),
+    Z: new Float32Array(9000),
+    clear() {
+      this.n = 0;
+    },
+    add(s, x, y, z) {
+      if (this.n === this.cap) {
+        const keep = 4200,
+          from = this.n - keep;
+        for (const a of [this.S, this.X, this.Y, this.Z]) a.copyWithin(0, from, this.n);
+        this.n = keep;
+      }
+      const i = this.n++;
+      this.S[i] = s;
+      this.X[i] = x;
+      this.Y[i] = y;
+      this.Z[i] = z;
+    },
+  };
+
+  /* ───────────────────────── The word, written by the snake ───────────────────────── */
+  const WORD = 'M -112,-46 C -92,-62 -72,-44 -50,-30 C -28,-16 -10,-12 8,-24 C 44,-48 66,-100 80,-146 C 92,-184 88,-214 64,-214 C 36,-214 26,-180 40,-152 C 56,-120 112,-104 112,-55 C 112,-16 78,5 44,5 C 12,5 -8,-14 2,-35 C 14,-60 58,-44 92,-27 C 120,-13 138,-14 150,-34 ' +
+  'C 162,-56 160,-99 186,-99 C 210,-99 206,-66 203,-10 C 203,8 212,7 215,-9 C 224,-54 232,-99 260,-99 C 287,-99 283,-62 280,-36 C 278,-10 288,2 306,2 C 320,2 334,4 350,4 C 386,4 402,-24 401,-52 C 400,-82 380,-101 352,-101 C 324,-101 304,-78 304,-48 C 304,-18 322,4 350,4 C 384,4 399,-34 404,-82 ' +
+  'C 406,-98 416,-97 415,-82 C 412,-44 410,2 440,2 C 480,2 512,-122 511,-174 C 510,-218 480,-220 472,-178 C 463,-130 460,-60 458,-8 C 458,8 466,8 468,-8 C 474,-56 500,-101 528,-97 C 554,-93 548,-56 522,-50 C 510,-47 496,-48 490,-51 C 520,-52 522,2 556,2 C 594,2 632,-52 630,-79 C 628,-105 594,-105 583,-75 C 568,-36 582,4 620,4 C 660,4 668,-46 702,-66 C 722,-78 744,-78 764,-66';
+  const word = { len: 0, end: null };
+  function writeWord() {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', WORD);
+    const L = p.getTotalLength(),
+      k = 17 / 880,
+      N = 1100;
+    trail.clear();
+    let s = 0,
+      px,
+      py;
+    for (let i = 0; i <= N; i++) {
+      const q = p.getPointAtLength((L * i) / N),
+        x = (q.x - q.y * 0.16 - 335) * k,
+        y = -q.y * k + 0.62;
+      if (i) s += Math.hypot(x - px, y - py);
+      trail.add(s, x, y, (i / N) * 0.9 - 0.45);
+      px = x;
+      py = y;
+    }
+    word.len = s;
+    word.end = [px, py, 0.45];
+  }
+  // A smooth path through points, added to the trail; returns the new end distance. Points before `first` only set the direction it starts in.
+  function addPath(pts, s, first = 0) {
+    const P = i => pts[clamp(i, 0, pts.length - 1)];
+    let [px, py, pz] = pts[first];
+    for (let i = first; i < pts.length - 1; i++) {
+      const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)],
+        n = 26;
+      for (let j = 1; j <= n; j++) {
+        const t = j / n,
+          v = k =>
+            0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3),
+          x = v(0),
+          y = v(1),
+          z = v(2);
+        s += Math.hypot(x - px, y - py, z - pz);
+        trail.add(s, x, y, z);
+        px = x;
+        py = y;
+        pz = z;
+      }
+    }
+    return s;
+  }
+
+  /* ───────────────────────── Effects ───────────────────────── */
+  const hot = (c, k = 0.5) => c.map(v => lerp(v, 1, k));
+  function ring(x, z, col, str = 1, speed = 9, life = 1.1, r = 0.2) {
+    if (fx.rings.length > 5) fx.rings.shift();
+    fx.rings.push({ x, z, r, col, str, speed, life, age: 0 });
+  }
+  function shock(x, y, z, str) {
+    if (!calm) fx.shocks.push({ p: [x, y, z], age: 0, str });
+    if (fx.shocks.length > 3) fx.shocks.shift();
+  }
+  function burst(x, y, z, n, col, power, up = 1, size = 0.06) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd(TAU),
+        r = Math.sqrt(rnd()) * power,
+        c = Math.random() < 0.25 ? hot(col) : col;
+      R.dust.add(
+        SPARK,
+        x,
+        y,
+        z,
+        Math.cos(a) * r,
+        rnd(0.6, 1.5) * power * 0.62 * up,
+        Math.sin(a) * r,
+        rnd(0.5, 1.5),
+        size * rnd(0.5, 1.3),
+        c,
+        rnd(1.4, 3.4),
+      );
+    }
+  }
+  function haze(x, y, z, n, col, spread, ttl = 2.6, size = 0.05) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd(TAU),
+        r = rnd(spread);
+      R.dust.add(
+        MOTE,
+        x + Math.cos(a) * r,
+        y + rnd(spread * 0.5),
+        z + Math.sin(a) * r,
+        Math.cos(a) * r,
+        rnd(0.4),
+        Math.sin(a) * r,
+        rnd(0.5, 1) * ttl,
+        size * rnd(0.5, 1.5),
+        col,
+        rnd(0.7, 2.2),
+      );
+    }
+  }
+  function drip(x, z, a, r = 0.5) {
+    R.marks.wave.add(x, z, r, 1, a);
+  }
+  function splash(x, z, col, force) {
+    // the big one: water, light, ink and sparks together
+    drip(x, z, -1.15 * force, 0.85);
+    ring(x, z, col, 1.5 * force, 9.5, 1.15);
+    R.marks.flow.add(x, z, 1.15, 2, 0, 0, 17 * force);
+    R.marks.dye.add(x, z, 0.8, 0, col[0] * 0.8 * force, col[1] * 0.8 * force, col[2] * 0.8 * force);
+  }
+  function gather(x, y, z, n, col) {
+    for (let i = 0; i < n; i++) R.dust.add(GATHER, x, y, z, x, y, z, rnd(0.34, 0.62), rnd(0.03, 0.07), col, rnd(1.2, 2.8), rnd(TAU));
+  }
+
+  /* ───────────────────────── Rules ───────────────────────── */
+  function freeCell(gap, edge) {
+    const hx = run.cell[0],
+      hz = run.cell[1],
+      open = [];
+    for (let j = edge; j < G.H - edge; j++)
+      for (let i = edge; i < G.W - edge; i++)
+        if (
+          run.occ[j * G.W + i] <= run.k - snake.goal &&
+          Math.abs(i - hx) + Math.abs(j - hz) >= gap &&
+          !(G.food && G.food.i === i && G.food.j === j) &&
+          !(G.gem && G.gem.i === i && G.gem.j === j)
+        )
+          open.push([i, j]);
+    return open.length ? pick(open) : gap > 1 || edge ? freeCell(1, 0) : null;
+  }
+  function newFood() {
+    const c = freeCell(5, G.eaten < 6 ? 2 : G.eaten < 20 ? 1 : 0);
+    if (!c) {
+      G.food = null;
+      return;
+    }
+    G.food = { i: c[0], j: c[1], x: cellX(c[0]), z: cellZ(c[1]), age: 0 };
+    gather(G.food.x, 0.55, G.food.z, 46, pal[11]);
+    drip(G.food.x, G.food.z, 0.35, 0.6);
+  }
+  function newGem() {
+    const c = freeCell(7, 1);
+    if (!c) return;
+    G.gem = { i: c[0], j: c[1], x: cellX(c[0]), z: cellZ(c[1]), age: 0, left: 44 };
+    gather(G.gem.x, 0.6, G.gem.z, 90, [0.7, 0.9, 1]);
+    drip(G.gem.x, G.gem.z, 0.7, 0.8);
+    ring(G.gem.x, G.gem.z, [0.6, 0.9, 1], 0.9, 6, 1);
+    sfx('shimmer', chordNow());
+  }
+  function gain(points, x, z, tag = '') {
+    G.score += points;
+    if (G.score > G.best) {
+      if (G.best > 0 && !G.newBest) toast('New best');
+      G.newBest = true;
+      G.best = G.score;
+      store.set('best', G.best);
+    }
+    const p = toScreen(R.frame, x, 0.6, z),
+      el = document.createElement('div');
+    el.className = 'pop';
+    el.textContent = '+' + points + tag;
+    el.style.left = (p[0] * 0.5 + 0.5) * 100 + '%';
+    el.style.top = (0.5 - p[1] * 0.5) * 100 + '%';
+    $('hud').append(el);
+    setTimeout(() => el.remove(), 1000);
+  }
+  function eat() {
+    const { x, z } = G.food;
+    G.eaten++;
+    G.combo = Math.min(G.combo + 1, COMBO_MAX);
+    G.comboTop = Math.max(G.comboTop, G.combo);
+    G.comboSpan = 34 + (G.W + G.H) * 0.5 + snake.goal * 0.22;
+    G.comboLeft = G.comboSpan;
+    snake.goal += GROW;
+    snake.bulges.push({ d: 0.3, col: 1 });
+    gain(10 * G.combo, x, z);
+    sfx('eat', chordNow(), G.combo, 1 / clock.rate);
+    const c = pal[11],
+      big = 1 + G.combo * 0.07;
+    splash(x, z, c, big);
+    burst(x, 0.55, z, 70 + G.combo * 16, c, 5.2 * big);
+    burst(x, 0.55, z, 26, pal[5], 3.4, 1.5, 0.09);
+    haze(x, 0.5, z, 34, pal[4], 0.8);
+    shock(x, 0.5, z, 0.011 + 0.001 * G.combo);
+    for (let i = 0; i < 18 + G.combo * 3; i++) {
+      const a = rnd(TAU);
+      R.dust.add(
+        MESSENGER,
+        x,
+        0.6,
+        z,
+        Math.cos(a) * rnd(1, 5),
+        rnd(2, 6),
+        Math.sin(a) * rnd(1, 5),
+        rnd(0.85, 1.3),
+        rnd(0.06, 0.11),
+        pal[4],
+        rnd(2, 4),
+      );
+    }
+    fx.punch = Math.min(fx.punch + 0.5, 1);
+    if (G.eaten % 5 === 0) levelUp();
+    if (G.eaten % 6 === 0 && !G.gem) newGem();
+    newFood();
+  }
+  function takeGem() {
+    const { x, z } = G.gem;
+    G.gem = null;
+    const shed = Math.min(6, snake.goal - START_LEN);
+    sfx('gem', chordNow(), 1 / clock.rate);
+    gain(50 * Math.max(G.combo, 1), x, z);
+    G.comboLeft = G.comboSpan;
+    for (let h = 0; h < 6; h++) {
+      const c = [0, 1, 2].map(i => (0.5 + 0.5 * Math.cos(TAU * (h / 6 + i / 3))) ** 2);
+      burst(x, 0.6, z, 40, c, 6 + h * 0.5, 1.3, 0.07);
+    }
+    splash(x, z, [0.6, 0.9, 1], 1.7);
+    ring(x, z, [1, 0.4, 0.9], 1.2, 14, 1.2);
+    shock(x, 0.5, z, 0.02);
+    fx.punch = 1;
+    if (shed > 0) {
+      dissolve(snake.len - shed, snake.len, 34);
+      snake.goal -= shed;
+      snake.len = Math.max(snake.len - shed, START_LEN);
+    } // it sheds its skin
+  }
+  function levelUp() {
+    G.level++;
+    clock.wanted = Math.min(BASE_BPM + (G.level - 1) * 4, TOP_BPM);
+    toast('Level ' + G.level);
+    if (G.level % 2) palTo = (palTo + 1) % PALETTES.length;
+    ring(0, 0, pal[8], 1.6, 13, 1.7, 0.5);
+    drip(0, 0, -1.6, 1.6);
+    live()?.hit('crash', heard(now()), 0.4, 1);
+    for (let i = 0; i < 170; i++) {
+      const a = rnd(2 * (G.W + G.H));
+      let x, z;
+      if (a < 2 * G.W) {
+        x = (a % G.W) - G.W / 2;
+        z = ((a < G.W ? -1 : 1) * G.H) / 2;
+      } else {
+        x = ((a < 2 * G.W + G.H ? -1 : 1) * G.W) / 2;
+        z = ((a - 2 * G.W) % G.H) - G.H / 2;
+      }
+      R.dust.add(MOTE, x, 0.1, z, 0, rnd(1.5, 5), 0, rnd(1.1, 2.3), rnd(0.04, 0.08), pal[12], rnd(1.5, 3));
+    }
+  }
+  // Scatter the body between two distances behind the head into light.
+  function dissolve(from, to, perCell) {
+    const sp = R.spine;
+    for (let d = from; d < to; d += 1 / perCell) {
+      const i = ringNear(d, snake.girth) * 4;
+      if (i >= sp.n * 4) break;
+      const u = clamp(d / Math.max(snake.len, 13)),
+        c = u < 0.42 ? pal[8].map((v, k) => lerp(v, pal[9][k], u / 0.42)) : pal[9].map((v, k) => lerp(v, pal[10][k], (u - 0.42) / 0.58));
+      const a = rnd(TAU),
+        r = rnd(0.3),
+        sx = Math.cos(a),
+        sz = Math.sin(a);
+      R.dust.add(
+        Math.random() < 0.45 ? MOTE : SPARK,
+        sp.pos[i] + sx * r,
+        sp.pos[i + 1] + rnd(-0.1, 0.35),
+        sp.pos[i + 2] + sz * r,
+        sx * rnd(3.4),
+        rnd(0.5, 4.4),
+        sz * rnd(3.4),
+        rnd(0.7, 2.4),
+        rnd(0.035, 0.1),
+        c,
+        rnd(1, 3),
+      );
+    }
+  }
+
+  const bez = (g, t) => {
+    const u = 1 - t,
+      a = u * u * u,
+      b = 3 * u * u * t,
+      c = 3 * u * t * t,
+      d = t * t * t;
+    return [a * g[0] + b * g[2] + c * g[4] + d * g[6], a * g[1] + b * g[3] + c * g[5] + d * g[7]];
+  };
+  function layPath(from, f0) {
+    // route through the current cell: straight, or a quarter turn
+    const [x, z] = [cellX(run.cell[0]), cellZ(run.cell[1])],
+      [ix, iz] = run.in,
+      [ox, oz] = run.out,
+      p = from || [x - ix * 0.5, z - iz * 0.5],
+      q = [x + ox * 0.5, z + oz * 0.5],
+      turn = ix !== ox || iz !== oz;
+    const h = turn ? 0.276 * (1 - f0) + 0.05 * f0 : (1 - f0) / 3,
+      h2 = turn ? 0.276 : h;
+    run.seg = { g: [p[0], p[1], p[0] + ix * h, p[1] + iz * h, q[0] - ox * h2, q[1] - oz * h2, q[0], q[1]], f0 };
+  }
+  const headAt = () => bez(run.seg.g, clamp((run.f - run.seg.f0) / (1 - run.seg.f0)));
+  const ahead = () => taken(run.cell[0] + run.out[0], run.cell[1] + run.out[1], run.k + 1);
+  function turned(x, z) {
+    drip(x, z, 0.32, 0.42);
+    R.marks.flow.add(x, z, 0.8, 0, -run.in[0] * 5 + run.out[0] * 6, -run.in[1] * 5 + run.out[1] * 6);
+    sfx('drip', Math.random());
+    for (let i = 0; i < 9; i++)
+      R.dust.add(
+        SPARK,
+        x,
+        0.1,
+        z,
+        run.in[0] * rnd(1, 4) - run.out[0] * rnd(2) + rnd(-1, 1),
+        rnd(0.6, 2.4),
+        run.in[1] * rnd(1, 4) - run.out[1] * rnd(2) + rnd(-1, 1),
+        rnd(0.3, 0.8),
+        rnd(0.02, 0.05),
+        pal[8],
+        rnd(1, 2.4),
+      );
+  }
+  function steer(x, z) {
+    if (G.mode !== 'play' && G.mode !== 'count') return;
+    const last = run.queue[run.queue.length - 1] || run.out;
+    if (x * last[0] + z * last[1] !== 0) return; // same way, or straight back
+    const straight = run.in[0] === run.out[0] && run.in[1] === run.out[1];
+    // Pressed before the middle of a cell, or with nowhere left to go: turn right now, in this cell.
+    if (G.mode === 'play' && !run.queue.length && straight && (run.f < 0.52 || ahead())) {
+      const p = headAt();
+      run.out = [x, z];
+      layPath(p, run.f);
+      turned(p[0], p[1]);
+    } else if (run.queue.length < 3) run.queue.push([x, z]);
+  }
+  function enterCell() {
+    run.cell = [run.cell[0] + run.out[0], run.cell[1] + run.out[1]];
+    run.k++;
+    run.f = 0;
+    if (taken(...run.cell, run.k)) {
+      run.cell = [run.cell[0] - run.out[0], run.cell[1] - run.out[1]];
+      run.f = 1;
+      return die();
+    }
+    run.occ[cellId(...run.cell)] = run.k;
+    run.in = run.out;
+    while (run.queue.length) {
+      const q = run.queue.shift();
+      if (q[0] * run.in[0] + q[1] * run.in[1] === 0) {
+        run.out = q;
+        break;
+      }
+    }
+    layPath(null, 0);
+    if (run.out !== run.in) turned(cellX(run.cell[0]) - run.in[0] * 0.3, cellZ(run.cell[1]) - run.in[1] * 0.3);
+    if (G.food && run.cell[0] === G.food.i && run.cell[1] === G.food.j) eat();
+    if (G.gem && run.cell[0] === G.gem.i && run.cell[1] === G.gem.j) takeGem();
+  }
+  function crawl(ds) {
+    while (ds > 1e-6 && G.mode === 'play') {
+      const q = Math.min(ds, 0.125, 1 - run.f);
+      run.f += q;
+      snake.s += q;
+      ds -= q;
+      if (run.f > 1 - 1e-6) enterCell();
+      if (G.mode === 'play') {
+        const p = headAt();
+        trail.add(snake.s, p[0], 0.24, p[1]);
+      }
+    }
+  }
+  function die() {
+    G.mode = 'dying';
+    G.since = 0;
+    snake.burn = 0;
+    const [x, , z] = snake.tip;
+    fx.shake = calm ? 0 : 1;
+    fx.warp = 0.22;
+    fx.flash = 1;
+    fx.danger = 1;
+    splash(x, z, pal[5], 2.2);
+    ring(x, z, [1, 0.5, 0.72], 1.5, 17, 1.4);
+    shock(x, 0.4, z, 0.034);
+    burst(x, 0.4, z, 240, pal[5], 8, 1.2, 0.09);
+    const b = live();
+    if (b) {
+      b.boom(heard(now()));
+      b.tapeStop(heard(now()), 1.15);
+    }
+    startSong('idle', now() + 1.75, 0, 92);
+    $('hold').hidden = true;
+    G.hype = 0;
+    G.combo = 0;
+    G.comboLeft = 0;
+  }
+
+  /* ───────────────────────── Scenes ───────────────────────── */
+  function lookFrom(to, dur) {
+    camMove.from = { ...cam };
+    camMove.to = to;
+    camMove.t = 0;
+    camMove.dur = calm ? 0.01 : dur;
+  }
+  const show = id => {
+    for (const p of ['title', 'paused', 'over']) $(p).hidden = p !== id;
+  };
+  function layout(refit) {
+    R.resize();
+    const [w, h] = refit === true || G.mode === 'title' || G.mode === 'over' ? boardFor(R.aspect, innerWidth) : [G.W, G.H]; // never change the board under a game
+    if (w !== G.W || h !== G.H || !R.ready) {
+      G.W = w;
+      G.H = h;
+      R.setBoard(w, h);
+      R.ready = true;
+    }
+    Object.assign(cams, camerasFor(G.W, G.H, R.aspect));
+  }
+  function begin() {
+    wakeSound();
+    const first = G.mode === 'title';
+    layout(true);
+    show(null);
+    $('sun').classList.add('on');
+    document.activeElement?.blur?.();
+    Object.assign(G, {
+      score: 0,
+      shown: 0,
+      level: 1,
+      eaten: 0,
+      combo: 0,
+      comboTop: 0,
+      comboLeft: 0,
+      hype: 0,
+      food: null,
+      gem: null,
+      newBest: false,
+      since: 0,
+      hold: false,
+    });
+    palTo = 0;
+    const col = Math.floor(G.W * 0.3),
+      row = Math.floor(G.H / 2),
+      x0 = cellX(col) - 0.5,
+      z0 = cellZ(row),
+      W = G.W / 2,
+      H = G.H / 2,
+      lead = first ? 16 : 12;
+    run.occ = new Int32Array(G.W * G.H).fill(-1e6);
+    run.cell = [col, row];
+    run.in = run.out = [1, 0];
+    run.queue = [];
+    run.k = 0;
+    run.f = 0;
+    for (let j = 0; j <= col; j++) run.occ[row * G.W + col - j] = -j;
+    layPath(null, 0);
+    snake.goal = START_LEN;
+    snake.burn = -1;
+    snake.bulges = [];
+    R.bodyFade = 1;
+    let from, pts;
+    const lane = [
+      [-W + 0.6, 0.24, z0],
+      [x0 - 1.2, 0.24, z0],
+      [x0, 0.24, z0],
+    ];
+    if (first) {
+      // out of the word, down into the liquid, round and onto the grid
+      if (snake.s < word.len) snake.s = word.len;
+      from = word.len;
+      const [ex, ey, ez] = word.end;
+      pts = [
+        [ex - 1.25, ey + 0.83, ez],
+        [ex, ey, ez],
+        [ex + 1.5, ey - 0.5, 1.1],
+        [ex + 1.7, 0.75, H * 0.45],
+        [Math.min(ex, W) * 0.7, 0.2, H * 0.82],
+        [0, 0.24, H * 0.9],
+        [-W * 0.62, 0.24, H * 0.84],
+        [-W - 1.6, 0.24, H * 0.5],
+        [-W - 1.5, 0.24, z0 + 0.7],
+        ...lane,
+      ];
+      trail.n = Math.min(trail.n, 1101);
+    } else {
+      // up from under the horizon, along the path of the sun
+      trail.clear();
+      from = 0;
+      const far = -H - 7;
+      pts = [
+        [0.4, -1.2, far - 1],
+        [0, -0.4, far],
+        [-0.6, 0.24, far + 2.4],
+        [-W * 0.28, 0.24, -H - 1.6],
+        [-W * 0.7, 0.24, -H * 0.92],
+        [-W - 1.2, 0.24, -H * 0.5],
+        [-W - 1.3, 0.24, z0 - 0.9],
+        ...lane,
+      ];
+      trail.add(0, ...pts[0]);
+      snake.s = 0;
+      snake.len = 0.5;
+      snake.girth = 1;
+      sfx('splash', 0.5);
+    }
+    const s1 = addPath(pts, from, first ? 1 : 0);
+    G.launch = { s0: snake.s, s1, len0: snake.len, girth0: snake.girth, steps: lead, splashed: false };
+    G.mode = 'count';
+    const t = now() + 0.03;
+    startSong('play', t, lead);
+    live()?.riser(heard(t), timeOf(0) - t, 0.16);
+    live()?.underwater(false, heard(t));
+    lookFrom('play', (timeOf(0) - t) * 0.96);
+    fx.powerGoal = 1;
+    fx.power = 0;
+  }
+  function drive() {
+    // the count-in is over: the snake is on the grid and moving
+    G.mode = 'play';
+    snake.s = G.launch.s1;
+    snake.len = START_LEN;
+    snake.girth = 1;
+    run.occ[cellId(...run.cell)] = 0;
+    newFood();
+    while (run.queue.length) {
+      const q = run.queue.shift();
+      if (q[0] === 0) {
+        run.out = q;
+        layPath(null, 0);
+        break;
+      }
+    }
+    $('hold').hidden = false;
+    if (G.hold) pause(true);
+  }
+  function finish() {
+    G.mode = 'over';
+    G.since = 0;
+    lookFrom('over', 2);
+    fx.powerGoal = 0;
+    G.food = G.gem = null;
+    $('verdict').textContent = G.newBest ? 'New best score' : 'Game over';
+    $('tally').innerHTML = [
+      ['Best', G.best.toLocaleString('en-US')],
+      ['Length', snake.goal],
+      ['Top combo', '×' + Math.max(G.comboTop, 1)],
+      ['Level', G.level],
+    ]
+      .map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`)
+      .join('');
+    setTimeout(() => {
+      if (G.mode === 'over') {
+        show('over');
+        if (matchMedia('(hover: hover)').matches) $('again').focus({ preventScroll: true });
+      }
+    }, 500);
+  }
+  function pause(on) {
+    if (on && G.mode === 'count')
+      G.hold = true; // let the count-in finish, then wait on the first step
+    else if (on && G.mode === 'play') {
+      G.mode = 'pause';
+      show('paused');
+      $('resume').focus({ preventScroll: true });
+      live()?.underwater(true, heard(now()));
+    } else if (!on && G.mode === 'pause') {
+      G.mode = 'play';
+      run.urge = 0;
+      show(null);
+      wakeSound();
+      document.activeElement?.blur?.();
+      live()?.underwater(false, heard(now()));
+    }
+  }
+  let toastTimer;
+  function toast(text) {
+    const el = $('toast');
+    el.textContent = text;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1500);
+  }
+  const touch = matchMedia('(pointer: coarse)').matches;
+  function showSound() {
+    // if there will be no sound, say so, and how to get it back
+    $('mute').setAttribute('aria-pressed', sound.muted || sound.failed);
+    $('how').textContent =
+      (touch ? 'Swipe to steer. ' : 'Steer with the arrow keys or WASD. ') +
+      (sound.failed
+        ? 'This browser would not start the sound.'
+        : !sound.muted
+          ? 'Best with the sound on.'
+          : touch
+            ? 'Sound is off; tap the speaker to turn it on.'
+            : 'Sound is off; press M to turn it on.');
+  }
+  function toggleSound() {
+    if (sound.failed) sound.failed = false;
+    else sound.muted = !sound.muted;
+    setMuted(sound.muted);
+    if (!sound.muted) wakeSound();
+  } // after a failure, the button tries again
+  function setMuted(m) {
+    sound.muted = m;
+    store.set('muted', m);
+    showSound();
+    if (sound.ctx) {
+      const g = sound.band.master.gain;
+      g.cancelScheduledValues(0);
+      g.setTargetAtTime(m ? 0 : 1, sound.ctx.currentTime, 0.03);
+    }
+  }
+
+  /* ───────────────────────── Input ───────────────────────── */
+  const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
+  const primary = () => {
+    if (G.mode === 'title' || (G.mode === 'over' && G.since > 0.5)) begin();
+    else if (G.mode === 'pause') pause(false);
+  };
+  const fullscreen = () => {
+    try {
+      (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {});
+    } catch {}
+  };
+  function bindInput() {
+    addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const d = KEYS[e.code] || KEYS[e.key];
+      if (sound.ctx) wakeSound();
+      if (d) {
+        e.preventDefault();
+        if (!e.repeat) steer(...d);
+        return;
+      }
+      if (e.code === 'Space' || e.code === 'Enter') {
+        if (e.target.closest?.('#tools, #quit')) return;
+        e.preventDefault();
+        if (e.repeat) return;
+        if (G.mode === 'play' && e.code === 'Space') pause(true);
+        else primary();
+      } else if (e.repeat) return;
+      else if (e.code === 'KeyP' || e.code === 'Escape') pause(G.mode !== 'pause');
+      else if (e.code === 'KeyM') toggleSound();
+      else if (e.code === 'KeyF') fullscreen();
+    });
+    let anchor = null;
+    const cv = $('gl');
+    cv.addEventListener('pointerdown', e => {
+      anchor = [e.clientX, e.clientY];
+      try {
+        cv.setPointerCapture(e.pointerId);
+      } catch {}
+      stir(e, 1);
+    });
+    cv.addEventListener('pointermove', e => {
+      stir(e, 0.3);
+      if (!anchor) return;
+      const dx = e.clientX - anchor[0],
+        dy = e.clientY - anchor[1];
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 20) {
+        steer(...(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]));
+        anchor = [e.clientX, e.clientY];
+      } // re-anchor, so one long stroke can hold several turns
+    });
+    cv.addEventListener('pointerup', e => {
+      anchor = null;
+      if (G.mode === 'title' && e.pointerType !== 'mouse') begin();
+      else wakeSound();
+    });
+    cv.addEventListener('pointercancel', () => (anchor = null));
+    $('play').onclick = $('again').onclick = begin;
+    $('resume').onclick = () => pause(false);
+    $('quit').onclick = begin;
+    $('hold').onclick = () => pause(G.mode !== 'pause');
+    $('mute').onclick = toggleSound;
+    $('full').onclick = fullscreen;
+    $('full').hidden = !document.fullscreenEnabled;
+    for (const b of document.querySelectorAll('#tools button')) b.addEventListener('pointerup', () => b.blur());
+    addEventListener('blur', () => pause(true));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        pause(true);
+        sound.ctx?.suspend();
+      } else sound.ctx?.resume().catch(() => {});
+    });
+    addEventListener('resize', () => layout());
+    if (touch) $('play').textContent = 'Tap to play';
+  }
+  let stirred = null;
+  function stir(e, force) {
+    // off the clock, the pointer plays with the liquid
+    if (G.mode === 'play' || G.mode === 'count' || !cam.dist) return;
+    const nx = ((e.clientX / innerWidth) * 2 - 1) * TANF * R.aspect,
+      ny = (1 - (e.clientY / innerHeight) * 2) * TANF,
+      s = Math.sin(cam.pitch),
+      c = Math.cos(cam.pitch),
+      dy = -s + ny * c,
+      dz = -c - ny * s;
+    if (dy > -0.02) {
+      stirred = null;
+      return;
+    }
+    const ey = cam.ty + cam.dist * s,
+      ez = cam.tz + cam.dist * c,
+      k = -ey / dy,
+      x = cam.tx + nx * k,
+      z = ez + dz * k;
+    if (k > 90) return;
+    const vx = stirred ? clamp((x - stirred[0]) * 14, -16, 16) : 0,
+      vz = stirred ? clamp((z - stirred[1]) * 14, -16, 16) : 0,
+      sp = Math.hypot(vx, vz);
+    stirred = [x, z];
+    drip(x, z, force < 1 ? -Math.min(0.05 + sp * 0.012, 0.22) : -0.8, force < 1 ? 0.42 : 0.7);
+    R.marks.flow.add(x, z, 0.8, 0, vx, vz);
+    const c2 = Math.sin(now()) > 0 ? pal[8] : pal[7],
+      k2 = force < 1 ? Math.min(sp * 0.02, 0.22) : 0.8;
+    R.marks.dye.add(x, z, 0.6, 0, c2[0] * k2, c2[1] * k2, c2[2] * k2);
+    if (force === 1) ring(x, z, pal[8], 0.8, 7, 0.9);
+  }
+
+  /* ───────────────────────── Every frame ───────────────────────── */
+  const headShape = d =>
+    d < 0.5
+      ? 1.27 * Math.sqrt(Math.max(1 - (1 - d / 0.5) ** 2, 0))
+      : d < 1.2
+        ? lerp(1.27, 0.82, smooth(0.5, 1.2, d))
+        : lerp(0.82, 1, smooth(1.2, 2.2, d));
+  const work = new Float32Array(RINGS * 3);
+  function shapeSnake(t) {
+    const sp = R.spine,
+      L = snake.len,
+      g = snake.girth,
+      n = L < 0.2 || snake.burn >= L ? 0 : Math.min(RINGS, FINE + Math.ceil(Math.max(L - FINE * FINE_STEP * g, 0) / SPINE_STEP) + 1),
+      { S, X, Y, Z } = trail;
+    let j = trail.n - 2;
+    sp.n = n;
+    sp.len = L;
+    sp.girth = g;
+    if (!n) return;
+    for (let i = 0; i < n; i++) {
+      const s = snake.s - Math.min(ringAt(i, g), L);
+      while (j > 0 && S[j] > s) j--;
+      const f = clamp((s - S[j]) / Math.max(S[j + 1] - S[j], 1e-6));
+      work[i * 3] = lerp(X[j], X[j + 1], f);
+      work[i * 3 + 1] = lerp(Y[j], Y[j + 1], f);
+      work[i * 3 + 2] = lerp(Z[j], Z[j + 1], f);
+    }
+    const taper = Math.min(4.6 * g * (G.mode === 'title' ? 3 : 1), L * 0.5),
+      wriggle = calm ? 0.4 : 1;
+    for (let i = 0; i < n; i++) {
+      const d = Math.min(ringAt(i, g), L),
+        a = Math.max(i - 1, 0) * 3,
+        b = Math.min(i + 1, n - 1) * 3,
+        y = work[i * 3 + 1];
+      let nx = -(work[a + 2] - work[b + 2]),
+        nz = work[a] - work[b];
+      const m = Math.hypot(nx, nz) || 1;
+      nx /= m;
+      nz /= m;
+      const flat = smooth(1.2, 0.3, y),
+        s = snake.s - d,
+        off = Math.sin(s * 1.9 - t * 1.4) * 0.085 * smooth(0.5, 3, d) * flat * wriggle,
+        up = y > 0.9 ? Math.sin(t * 1.25 + work[i * 3] * 0.55) * 0.07 * wriggle : 0;
+      let r = headShape(d / g) * (1 + 0.22 * smooth(1.3, 0.7, d / g) * (g < 0.8)),
+        glow = 0;
+      r *= Math.min(1, Math.max((L - d) / taper, 0) ** 0.62 + 0.02);
+      for (const q of snake.bulges) {
+        const e = Math.exp(-(((d - q.d) / 0.5) ** 2));
+        r += 0.52 * e;
+        glow += 1.5 * e;
+      }
+      if (snake.burn >= 0) {
+        r *= smooth(snake.burn - 0.1, snake.burn + 0.9, d);
+        glow += 2.2 * Math.exp(-Math.abs(d - snake.burn) * 1.4);
+      }
+      r *= 1 + 0.045 * fx.kick * smooth(1, 2.5, d);
+      const o = i * 4;
+      sp.pos[o] = work[i * 3] + nx * off;
+      sp.pos[o + 1] = y + up;
+      sp.pos[o + 2] = work[i * 3 + 2] + nz * off;
+      sp.pos[o + 3] = Math.max(r * GIRTH * g, 0.004);
+      sp.glow[o] = glow;
+      sp.glow[o + 1] = d / g;
+    }
+    const P = sp.pos,
+      q = Math.min(ringNear(0.55 * g, g), n - 1) * 4;
+    snake.tip = [P[0], P[1], P[2]];
+    const dx = P[0] - P[q],
+      dy = P[1] - P[q + 1],
+      dz = P[2] - P[q + 2],
+      m = Math.hypot(dx, dy, dz) || 1;
+    snake.dir = [dx / m, dy / m, dz / m];
+    snake.neck = [P[q], P[q + 1], P[q + 2]];
+  }
+  function faceSnake(t, dt) {
+    // eyes, and a tongue that flicks on the beat
+    R.eyes.length = 0;
+    R.strokes = [];
+    if (!R.spine.n || snake.burn >= 0 || !snake.neck) return;
+    const g = snake.girth,
+      [tx, ty, tz] = snake.dir,
+      k = smooth(0.5, 2, snake.neck[1]),
+      ux0 = 0,
+      uy0 = 1 - k,
+      uz0 = k;
+    let bx = ty * uz0 - tz * uy0,
+      by = tz * ux0 - tx * uz0,
+      bz = tx * uy0 - ty * ux0;
+    let m = Math.hypot(bx, by, bz) || 1;
+    bx /= m;
+    by /= m;
+    bz /= m;
+    const ux = by * tz - bz * ty,
+      uy = bz * tx - bx * tz,
+      uz = bx * ty - by * tx;
+    const goal = G.gem || G.food;
+    let lx = Math.sin(t * 0.7) * 0.6,
+      ly = 0.15;
+    if (goal && G.mode !== 'title') {
+      const ax = goal.x - snake.neck[0],
+        az = goal.z - snake.neck[2],
+        q = Math.hypot(ax, az) || 1;
+      lx = ax / q;
+      ly = -az / q;
+    }
+    snake.look = [damp(snake.look[0], lx, 9, dt), damp(snake.look[1], ly, 9, dt)];
+    const blink = Math.max(0, 1 - Math.abs((t % 3.7) - 3.5) * 11),
+      mood = fx.danger > 0.5 ? -0.12 : 0.03;
+    for (const s of [-1, 1]) {
+      const f = 0.06,
+        w = 0.25,
+        h = 0.3;
+      R.eyes.push({
+        p: [
+          snake.neck[0] + (tx * f + bx * w * s + ux * h) * g,
+          snake.neck[1] + (ty * f + by * w * s + uy * h) * g,
+          snake.neck[2] + (tz * f + bz * w * s + uz * h) * g,
+          0.15 * g * (fx.danger > 0.5 ? 1.2 : 1),
+        ],
+        look: [snake.look[0], snake.look[1], s * -0.5, mood + blink * 0.8],
+      });
+    }
+    const beat = (stepAt(t) / 16) % 1,
+      out = Math.sin(clamp((beat - 0.5) / 0.16) * Math.PI) * (1 + 0.15 * Math.sin(t * 60)) * 0.62 * g;
+    if (out > 0.02) {
+      const [x, y, z] = snake.tip,
+        ex = x + tx * out * 0.6,
+        ey = y + ty * out * 0.6,
+        ez = z + tz * out * 0.6,
+        c = hot(pal[7], 0.25);
+      R.strokes.push([x, y, z, ex, ey, ez, 0.03 * g, c, 2.4]);
+      for (const s of [-1, 1])
+        R.strokes.push([
+          ex,
+          ey,
+          ez,
+          ex + (tx * 0.4 + bx * 0.26 * s) * out,
+          ey + (ty * 0.4 + by * 0.26 * s) * out,
+          ez + (tz * 0.4 + bz * 0.26 * s) * out,
+          0.022 * g,
+          c,
+          2.4,
+        ]);
+    }
+  }
+
+  let last = 0,
+    visual = 0;
+  const swim = { x: 0, z: 0 };
+  const pace = { list: [], before: 0, prev: 1, frozen: false, skip: 90 };
+  function watchPace(raw) {
+    // hold the frame rate by trading resolution, and only if that helps
+    if (pace.frozen || document.hidden || pace.skip-- > 0) return;
+    pace.list.push(raw);
+    if (pace.list.length < 45) return;
+    const m = pace.list.sort((a, b) => a - b)[22];
+    pace.list = [];
+    if (pace.before) {
+      if (m > pace.before * 0.9) {
+        R.quality = pace.prev;
+        pace.frozen = true;
+        layout();
+        return;
+      }
+      pace.before = 0;
+    }
+    if (m > 1 / 47 && R.quality > 0.5) {
+      pace.before = m;
+      pace.prev = R.quality;
+      R.quality *= 0.8;
+      pace.skip = 10;
+      layout();
+    }
+  }
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    const t = ms / 1000,
+      raw = t - last,
+      dt = clamp(raw, 0.001, 0.05);
+    last = t;
+    watchPace(raw);
+    G.since += dt;
+    playSong(t);
+    while (beats.length && beats[0].t <= t) {
+      const b = beats.shift();
+      fx.kick = Math.max(fx.kick, b.kick);
+      fx.snare = Math.max(fx.snare, b.snare);
+      if (b.n % 4 === 0) onBeat(b);
+    }
+
+    // — move —
+    const step = stepAt(t);
+    if (G.mode === 'title') {
+      snake.s = calm ? word.len : Math.min(snake.s + ((dt * word.len) / 2.1) * lerp(0.55, 1.25, smooth(0, 0.6, G.since)), word.len);
+      snake.len = snake.s;
+      snake.girth = 0.56;
+      if (snake.s < word.len && R.spine.n) {
+        const [x, y, z] = snake.tip;
+        for (let i = 0; i < 5; i++)
+          R.dust.add(MOTE, x, y, z, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(0.5, 1.6), rnd(0.03, 0.07), pick([pal[8], pal[9], pal[7]]), rnd(1, 2.5));
+      }
+    } else if (G.mode === 'count') {
+      const L = G.launch,
+        u = clamp((step + L.steps) / L.steps),
+        D = L.s1 - L.s0,
+        e = smooth(0, 1, u);
+      snake.s = L.s0 + D * u * u * (3 - 2 * u) + L.steps * (u * u * u - u * u);
+      snake.len = Math.min(lerp(L.len0, START_LEN, ease(clamp(u * 1.08))), snake.s);
+      snake.girth = lerp(L.girth0, 1, e);
+      if (!L.splashed && snake.tip[1] < 0.35 && u > 0.12) {
+        L.splashed = true;
+        const [x, , z] = snake.tip;
+        splash(x, z, pal[8], 1.8);
+        burst(x, 0.1, z, 130, pal[8], 5, 1.6, 0.06);
+        sfx('splash', 0.75);
+      }
+      if (step >= 0) {
+        drive();
+        crawl(Math.min(step, 0.5));
+      }
+    } else if (G.mode === 'play') {
+      let e = step - (run.k + run.f) - dt * clock.rate;
+      e -= Math.round(e);
+      run.urge = damp(run.urge, 1, 6, dt);
+      fx.danger = damp(fx.danger, ahead() ? smooth(0.1, 0.5, run.f) : 0, 14, dt);
+      crawl(dt * clock.rate * run.urge * (1 + clamp(e * 1.6, -0.3, 0.3)) * (ahead() ? lerp(1, 0.4, smooth(0.2, 0.55, run.f)) : 1)); // stay locked to the beat; ease off before a crash
+      if (snake.len < snake.goal) snake.len = Math.min(snake.goal, snake.len + dt * clock.rate);
+      if (!G.food) newFood();
+      if (G.combo && (G.comboLeft -= dt * clock.rate) <= 0) G.combo = 0;
+      if (G.gem && (G.gem.left -= dt * clock.rate) <= 0) {
+        haze(G.gem.x, 0.5, G.gem.z, 40, [0.6, 0.9, 1], 0.5);
+        G.gem = null;
+      }
+    } else if (G.mode === 'dying') {
+      const before = snake.burn;
+      snake.burn += dt * Math.max(snake.len / 0.95, 9) * smooth(0.12, 0.4, G.since);
+      dissolve(before, Math.min(snake.burn, snake.len), snake.len > 60 ? 26 : 48);
+      if (G.since > 1.35 && snake.burn > snake.len) finish();
+    }
+    G.hype = damp(G.hype, G.mode === 'play' ? clamp(((G.combo - 1) / 6) * 0.75 + G.level * 0.035) : 0, 1.5, dt);
+    for (const b of snake.bulges) b.d += dt * (15 + snake.len * 0.12);
+    snake.bulges = snake.bulges.filter(b => b.d < snake.len);
+
+    // — feel —
+    fx.warp = damp(fx.warp, 1, 1.7, dt);
+    const vdt = dt * fx.warp;
+    visual += vdt;
+    fx.kick *= Math.exp(-7 * dt);
+    fx.snare *= Math.exp(-8 * dt);
+    fx.shake *= Math.exp(-3.6 * dt);
+    fx.punch *= Math.exp(-6 * dt);
+    fx.flash *= Math.exp(-3 * dt);
+    if (G.mode !== 'play') fx.danger = damp(fx.danger, 0, 3, dt);
+    fx.stripes = (fx.stripes + dt * 0.16) % 1;
+    fx.power = damp(fx.power, fx.powerGoal, fx.powerGoal ? 1.9 : 2.6, dt);
+    fx.combo = damp(fx.combo, G.combo ? clamp(G.comboLeft / G.comboSpan, 0.001, 1) : 0, 14, dt);
+    if (palTo !== shift.at) Object.assign(shift, { from: pal.map(c => [...c]), at: palTo, t: 0 });
+    if (shift.t < 1) {
+      shift.t = Math.min(shift.t + dt / 2.4, 1);
+      const want = PALETTES[palTo].lin,
+        u = smooth(0, 1, shift.t);
+      for (let i = 0; i < 14; i++) pal[i].splice(0, 3, ...(u < 1 ? blend(shift.from[i], want[i], u) : want[i]));
+    }
+
+    // — camera —
+    camMove.t = Math.min(camMove.t + dt / camMove.dur, 1);
+    const to = cams[camMove.to],
+      u = ease(camMove.t);
+    for (const k in to)
+      cam[k] =
+        camMove.from && u < 1
+          ? k === 'roll' || k === 'dist'
+            ? Math.exp(lerp(Math.log(camMove.from[k]), Math.log(to[k]), u))
+            : lerp(camMove.from[k], to[k], u)
+          : to[k];
+    const still = calm ? 0 : 1,
+      playing = G.mode === 'play' || G.mode === 'pause' ? 1 : 0;
+    swim.x = damp(swim.x, playing * snake.tip[0] * 0.035, 2.2, dt);
+    swim.z = damp(swim.z, playing * snake.tip[2] * 0.03, 2.2, dt);
+    const sway = still * (G.mode === 'title' ? 1 : 0.25),
+      view = {
+        ...cam,
+        tx: cam.tx + swim.x + Math.sin(t * 0.23) * 0.35 * sway,
+        tz: cam.tz + swim.z,
+        pitch: cam.pitch + Math.sin(t * 0.19) * 0.008 * sway,
+        dist: cam.dist * (1 - 0.012 * fx.punch * still - 0.003 * fx.kick * still * playing),
+      },
+      sh = fx.shake * fx.shake * 0.55;
+    const F = R.frame,
+      eye = viewProjection(F, view, R.aspect, sh * 0.035 * Math.sin(t * 47), sh * Math.sin(t * 61), sh * Math.cos(t * 53)),
+      z0 = -G.H / 2 - 2,
+      hy = horizonOf(view, z0),
+      sunR = cam.sunR * (1 + 0.012 * fx.kick + 0.03 * fx.punch),
+      sunY = hy + cam.sunOff * cam.sunR;
+
+    // — the snake disturbs the liquid —
+    shapeSnake(t);
+    faceSnake(t, dt);
+    const mk = R.marks,
+      moving = (G.mode === 'play' || G.mode === 'count') && R.spine.n;
+    if (moving && snake.tip[1] < 0.6) {
+      const [x, , z] = snake.tip,
+        [dx, , dz] = snake.dir,
+        v = G.mode === 'count' ? 2 : 1,
+        c = pal[9];
+      mk.wave.add(x, z, 0.46, 1, -5.2 * dt * v);
+      mk.flow.add(x - dx * 0.3, z - dz * 0.3, 0.62, 0, dx * 62 * dt, dz * 62 * dt);
+      mk.dye.add(x - dx * 0.7, z - dz * 0.7, 0.42, 0, c[0] * 2.6 * dt, c[1] * 2.6 * dt, c[2] * 2.6 * dt);
+      const P = R.spine.pos,
+        e = (R.spine.n - 1) * 4,
+        c2 = pal[10];
+      mk.dye.add(P[e], P[e + 2], 0.4, 0, c2[0] * 3.4 * dt, c2[1] * 3.4 * dt, c2[2] * 3.4 * dt);
+      mk.wave.add(P[e], P[e + 2], 0.34, 1, 1.6 * dt);
+      if (Math.random() < dt * (22 + 60 * G.hype)) {
+        const j = (Math.random() * R.spine.n) | 0,
+          i = j * 4,
+          q = ringAt(j, 1) / Math.max(snake.len, 13);
+        R.dust.add(
+          MOTE,
+          P[i] + rnd(-0.25, 0.25),
+          P[i + 1] + 0.2,
+          P[i + 2] + rnd(-0.25, 0.25),
+          0,
+          rnd(0.2, 1),
+          0,
+          rnd(0.8, 2.2),
+          rnd(0.025, 0.055),
+          q < 0.42 ? pal[8] : pal[10],
+          rnd(0.8, 2),
+        );
+      }
+    }
+    {
+      const P = R.spine.pos,
+        every = Math.max(4, Math.ceil(R.spine.n / 620));
+      for (let i = 0; i < R.spine.n; i += every) {
+        const o = i * 4,
+          y = P[o + 1],
+          u2 = clamp(ringAt(i, snake.girth) / Math.max(snake.len, 13)),
+          a = u2 < 0.42 ? pal[8] : pal[9],
+          b = u2 < 0.42 ? pal[9] : pal[10],
+          f = u2 < 0.42 ? u2 / 0.42 : (u2 - 0.42) / 0.58,
+          k = (((0.2 * every) / 4) * (i < FINE ? 0.4 : 1) * (P[o + 3] / GIRTH)) / (1 + y * y * 0.5);
+        mk.light.add(P[o], P[o + 2] + y * 0.2, 1.05 + y * 0.5, 0, lerp(a[0], b[0], f) * k, lerp(a[1], b[1], f) * k, lerp(a[2], b[2], f) * k);
+      }
+    }
+
+    // — things to eat —
+    R.orbs.length = 0;
+    R.gem = null;
+    if (G.food && G.mode !== 'over') {
+      const o = G.food;
+      o.age += dt;
+      const a = smooth(0.28, 0.6, o.age),
+        pop = a * (1 + 0.35 * Math.sin(clamp((o.age - 0.28) / 0.45) * Math.PI)),
+        y = 0.56 + 0.07 * Math.sin(t * 2.6);
+      if (a > 0) R.orbs.push({ p: [o.x, y, o.z, 0.4 * pop * (1 + 0.1 * fx.kick)], a });
+      const c = pal[11],
+        k = 1.15 * a * (1 + 0.5 * fx.kick);
+      mk.light.add(o.x, o.z, 1.7, 0, c[0] * k, c[1] * k, c[2] * k);
+    }
+    if (G.gem) {
+      const o = G.gem;
+      o.age += dt;
+      const a = smooth(0.3, 0.6, o.age) * (o.left < 14 ? 0.45 + 0.55 * Math.abs(Math.sin(o.left * 0.9)) : 1);
+      R.gem = { p: [o.x, 0.72 + 0.1 * Math.sin(t * 2.2), o.z, 0.42 * smooth(0.25, 0.7, o.age)], a };
+      mk.light.add(o.x, o.z, 1.9, 0, 0.7 * a, 0.9 * a, 1.1 * a);
+      if (Math.random() < dt * 26) haze(o.x, 0.6, o.z, 1, [rnd(1), rnd(1), 1], 0.5, 1.2);
+    }
+
+    // — particles and the marks they leave —
+    const D = R.dust,
+      depth = 46,
+      sx = 0,
+      sy = view.pitch - Math.atan((sunY + sunR * 0.35) * TANF);
+    const goal = [sx, eye[1] - Math.sin(sy) * depth, eye[2] - Math.cos(sy) * depth];
+    if (D.n < 150 && Math.random() < dt * 40) {
+      const far = G.mode === 'title' ? 9 : G.H / 2 + 3;
+      D.add(
+        MOTE,
+        rnd(-G.W * 0.7, G.W * 0.7),
+        rnd(0.1, 3.5),
+        rnd(-far, far),
+        rnd(-0.3, 0.3),
+        rnd(0.1, 0.5),
+        rnd(-0.3, 0.3),
+        rnd(3, 7),
+        rnd(0.02, 0.055),
+        pick([pal[7], pal[8], pal[4]]),
+        rnd(0.5, 1.6),
+      );
+    }
+    D.update(vdt, visual, goal);
+    for (let i = 0; i < D.drops.length; i += 3) mk.wave.add(D.drops[i], D.drops[i + 1], 0.2, 1, -D.drops[i + 2]);
+    for (const [x0, y0, z1, x1, y1, z2, w, c, k] of R.strokes)
+      if (D.n < D.max) {
+        const o = D.n++ * 12;
+        D.gpu.set([x1, y1, z2, w, x1 - x0, y1 - y0, z2 - z1, 1, c[0] * k, c[1] * k, c[2] * k, 1], o);
+      }
+
+    // — hand it all to the renderer —
+    const put = (at, ...v) => F.set(v, at);
+    put(AT.eye, eye[0], eye[1], eye[2], t % 3600);
+    put(AT.board, G.W / 2, G.H / 2, fx.power, smooth(0, 1, fx.power));
+    put(AT.bnd, z0, cam.roll, cam.hill, fx.combo > 0.003 ? fx.combo : 0);
+    put(AT.beat, fx.kick, fx.snare, 0, (step / 4) % 64);
+    put(AT.sun, 0, sunY, sunR, fx.stripes);
+    put(AT.scr, R.aspect, hy, Math.max(1 - hy, 0.2), R.h);
+    put(AT.head, ...snake.tip, fx.danger);
+    for (let i = 0; i < 14; i++) F.set(pal[i], AT.pal + i * 4);
+    fx.rings = fx.rings.filter(r => (r.age += vdt) < r.life);
+    for (let i = 0; i < 6; i++) {
+      const r = fx.rings[i];
+      if (r) {
+        const p = r.age / r.life;
+        put(AT.ring + i * 4, r.x, r.z, r.r + r.speed * r.age * (1 - p * 0.28), r.str * (1 - p) ** 2);
+        F.set(r.col, AT.ringC + i * 4);
+      } else F[AT.ring + i * 4 + 3] = 0;
+    }
+    fx.shocks = fx.shocks.filter(s => (s.age += vdt) < 0.7);
+    R.shocks.fill(0);
+    fx.shocks.forEach((s, i) => {
+      const [x, y] = toScreen(F, ...s.p),
+        p = s.age / 0.7;
+      R.shocks.set([x * 0.5 + 0.5, y * 0.5 + 0.5, p ** 0.75 * 0.62, s.str * (1 - p) ** 1.6], i * 4);
+    });
+    hear(t, dt, F);
+    R.split = 0.003 + fx.punch * 0.009 * still + fx.shake * 0.07;
+    R.glow = 1 + 0.1 * fx.kick + 0.5 * fx.flash;
+    R.dim = G.mode === 'pause' ? 0.5 : 1;
+    R.render(vdt);
+    hud(sunY, sunR);
+  }
+  function onBeat(b) {
+    if (G.mode === 'title' || G.mode === 'over') {
+      const x = rnd(-9, 9),
+        z = rnd(-1, 9);
+      drip(x, z, -0.75, 0.5);
+      if (b.n % 8 === 0) ring(x, z, pick([pal[7], pal[8]]), 0.5, 4.5, 1.3, 0.1);
+    } else if (G.food && G.food.age > 0.5) {
+      drip(G.food.x, G.food.z, -0.26, 0.5);
+      ring(G.food.x, G.food.z, pal[11], 0.34, 3.4, 0.8, 0.35);
+    }
+  }
+  function hear(t, dt, F) {
+    // spectrum → mountains
+    const b = live();
+    if (b && !sound.muted) b.spectrum.getByteFrequencyData(sound.bins);
+    for (let i = 0; i < 16; i++) {
+      let v;
+      if (b && !sound.muted) {
+        const lo = Math.floor(1.6 ** (i * 0.74) * 0.9),
+          hi = Math.max(lo + 1, Math.floor(1.6 ** ((i + 1) * 0.74) * 0.9));
+        v = 0;
+        for (let k = lo; k < hi; k++) v += sound.bins[Math.min(k + 1, 255)];
+        v = (v / (hi - lo) / 255) ** 2 * 1.5;
+      } else v = fx.kick * Math.exp(-i * 0.3) + (0.5 + 0.5 * Math.sin(t * (1.1 + i * 0.37) + i * 2)) * 0.28;
+      F[AT.eq + i] = damp(F[AT.eq + i], v, v > F[AT.eq + i] ? 26 : 7, dt);
+    }
+  }
+  let shownText = '',
+    shownStats = '',
+    hudAt = '';
+  function hud(sunY, sunR) {
+    G.shown = G.shown < G.score ? Math.min(G.score, G.shown + Math.max(1, Math.ceil((G.score - G.shown) * 0.09))) : G.score;
+    const text = G.shown.toLocaleString('en-US'),
+      el = $('score');
+    if (text !== shownText) {
+      el.textContent = shownText = text;
+      if (G.shown && !calm) el.animate([{ scale: 1.14 }, { scale: 1 }], { duration: 160, easing: 'ease-out' });
+    }
+    const r = (sunR * innerHeight) / 2,
+      y = (0.5 - sunY / 2) * innerHeight,
+      size = Math.round(r * (text.length > 5 ? 0.35 : text.length > 3 ? 0.42 : text.length > 2 ? 0.54 : 0.62)),
+      at = `translate(${innerWidth / 2}px,${(y - r * lerp(0.48, 0.3, smooth(0.1, 0.42, cam.sunOff))).toFixed(1)}px)`,
+      key = at + size;
+    if (key !== hudAt) {
+      hudAt = key;
+      $('sun').style.transform = at;
+      el.style.fontSize = size + 'px';
+      $('mult').style.cssText = `font-size:${Math.max(Math.round(r * 0.2), 13)}px;top:${Math.round(r * 0.4)}px`;
+    }
+    const m = G.combo > 1 ? '×' + G.combo : '';
+    if ($('mult').textContent !== m) $('mult').textContent = m;
+    const stats =
+      G.mode === 'title'
+        ? G.best
+          ? `Best <b>${G.best.toLocaleString('en-US')}</b>`
+          : ''
+        : G.mode === 'over'
+          ? ''
+          : G.mode === 'dying'
+            ? shownStats
+            : `Best <b>${G.best.toLocaleString('en-US')}</b><br>Level <b>${G.level}</b><br>${clock.bpm} bpm`;
+    if (stats !== shownStats) $('stats').innerHTML = shownStats = stats;
+  }
+
+  /* ───────────────────────── Keeping a game across a reload ─────────────────────────
+   When a new version of this page is published, open copies reload. A game in progress
+   is handed over as plain data and comes back paused. */
+  function saveGame() {
+    if (G.mode !== 'play' && G.mode !== 'pause') return {};
+    const at = new Map();
+    run.occ.forEach((k, c) => {
+      if (k > run.k - snake.goal - 2) at.set(k, c);
+    });
+    const path = [];
+    for (let k = run.k; at.has(k); k--) path.unshift(at.get(k)); // cells from tail to head
+    const { W, H, score, best, level, eaten, combo, comboTop, comboLeft, comboSpan, newBest, food, gem } = G;
+    return {
+      game: {
+        G: { W, H, score, best, shown: score, level, eaten, combo, comboTop, comboLeft, comboSpan, newBest, food, gem },
+        path,
+        goal: snake.goal,
+        palTo,
+      },
+    };
+  }
+  function loadGame({ G: saved, path, goal, palTo: p }) {
+    Object.assign(G, saved, { mode: 'pause', hold: false, best: Math.max(G.best, saved.best) });
+    R.setBoard(G.W, G.H);
+    layout();
+    palTo = p;
+    shift.t = 1;
+    shift.at = p;
+    PALETTES[p].lin.forEach((c, i) => pal[i].splice(0, 3, ...c));
+    run.occ = new Int32Array(G.W * G.H).fill(-1e6);
+    trail.clear();
+    const cells = path.map(c => [c % G.W, (c / G.W) | 0]),
+      step = (a, b) => [b[0] - a[0], b[1] - a[1]],
+      n = cells.length - 1;
+    cells.forEach((c, k) => {
+      run.occ[path[k]] = k;
+      run.cell = c;
+      run.in = k ? step(cells[k - 1], c) : step(c, cells[1]);
+      run.out = k < n ? step(c, cells[k + 1]) : run.in;
+      if (run.in[0] === run.out[0] && run.in[1] === run.out[1]) run.out = run.in;
+      layPath(null, 0);
+      for (let j = 0; j < (k < n ? 8 : 1); j++) {
+        run.f = j / 8;
+        const q = headAt();
+        trail.add(k + run.f, q[0], 0.24, q[1]);
+      }
+    });
+    run.k = n;
+    run.f = 0;
+    run.queue = [];
+    Object.assign(snake, { s: n, goal, len: Math.min(goal, n), girth: 1, burn: -1, bulges: [] });
+    camMove.to = 'play';
+    camMove.t = 1;
+    Object.assign(cam, cams.play);
+    fx.power = fx.powerGoal = 1;
+    $('sun').classList.add('on');
+    $('hold').hidden = false;
+    show('paused');
+    startSong('play', now(), 0, Math.min(BASE_BPM + (G.level - 1) * 4, TOP_BPM));
+  }
+
+  /* ───────────────────────── Start ───────────────────────── */
+  function boot(data) {
+    const cv = $('gl'),
+      gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    const hdr = () => gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); // asked for again whenever the context comes back
+    if (!gl || !hdr()) {
+      $('sorry').hidden = false;
+      $('hud').hidden = cv.hidden = true;
+      return;
+    }
+    const build = () => {
+      hdr();
+      R = makeRenderer(cv, gl);
+      layout();
+      Object.assign(cam, cams[camMove.to]);
+    };
+    build();
+    cv.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      pause(true);
+    });
+    cv.addEventListener('webglcontextrestored', build);
+    run.occ = new Int32Array(G.W * G.H);
+    writeWord();
+    bindInput();
+    setMuted(sound.muted);
+    startSong('idle', now(), 0, 92);
+    last = now();
+    snake.s = word.len * 0.12;
+    if (data?.game) loadGame(data.game);
+    // Work the drum kit out on another thread so the title never stutters. If that fails, wakeSound does it.
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob([`postMessage((${drumKit})(${KIT_RATE}))`])));
+      w.onmessage = e => {
+        sound.kit ||= e.data;
+        w.terminate();
+      };
+    } catch {}
+    requestAnimationFrame(frame);
+  }
+  const page = window.claude?.hot;
+  page?.snapshot(saveGame);
+  if (page?.ready) page.ready(boot);
+  else boot(page?.data);
+}
+</script>
+</body>
+</html>
