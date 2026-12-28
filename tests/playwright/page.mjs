@@ -20,7 +20,7 @@ export const test = base.extend({
         if (A) window[k] = class extends A { constructor(...a) { super(...a); (window.heard ??= []).push(this); } };
       }
     });
-    await page.route('**/*', r => {
+    await page.route(/^https?:/, r => {
       const url = new URL(r.request().url());
       if (url.href === HOME) return r.fulfill({ contentType: 'text/html', body: HTML });
       if (url.pathname === '/favicon.ico') return r.fulfill({ status: 204 });

@@ -4,11 +4,11 @@ const press = (p, hasTouch, id) => hasTouch ? p.locator(id).tap() : p.locator(id
 const saved = p => p.evaluate(() => window.save().game ?? null); // null unless a game is on
 const head = async p => { const { G, path } = await saved(p), c = path.at(-1); return [c % G.W, Math.floor(c / G.W)]; };
 
-// A small board with the snake heading right along row 5, and its next sun two squares ahead
+// A small board with the snake heading right along row 5 from a given column, and its next sun two squares ahead
 const W = 16, H = 12, sun = (i, j) => ({ i, j, x: i + 0.5 - W / 2, z: j + 0.5 - H / 2, age: 0 });
-const board = (length, more = {}) => ({
-  G: { W, H, score: 0, best: 0, shown: 0, level: 1, eaten: 0, combo: 0, comboTop: 0, comboLeft: 0, comboSpan: 1, newBest: false, food: sun(length + 2, 5), gem: null, ...more },
-  path: Array.from({ length }, (_, i) => 5 * W + 1 + i), goal: length, palTo: 0,
+const board = (length, more = {}, from = 1) => ({
+  G: { W, H, score: 0, best: 0, shown: 0, level: 1, eaten: 0, combo: 0, comboTop: 0, comboLeft: 0, comboSpan: 1, newBest: false, food: sun(from + length + 1, 5), gem: null, ...more },
+  path: Array.from({ length }, (_, i) => 5 * W + from + i), goal: length, palTo: 0,
 });
 
 test('it opens on its title, drawn and silent', async ({ game, hasTouch }, info) => {
@@ -33,18 +33,8 @@ test('a press starts the sound and counts the snake in, and it can be paused', a
 test.describe('on a set board', () => {
   test.use({ from: board(5) });
 
-  test('eating a sun scores ten and grows the snake, and the walls end the game', async ({ game, hasTouch }, info) => {
-    await press(game, hasTouch, '#resume');
-    await expect.poll(async () => (await saved(game))?.G.eaten ?? 'over').toBe(1);
-    expect(await saved(game)).toMatchObject({ G: { score: 10, combo: 1, best: 10 }, goal: 7 });
-    await expect(game.locator('#over')).toBeVisible({ timeout: 60_000 });
-    await expect(game.locator('#tally')).toContainText('Length');
-    await picture(game, info, 'game over');
-    await press(game, hasTouch, '#again');
-    await expect(game.locator('#over')).toBeHidden();
-  });
-
   test('keys turn the snake, and pause holds it still', async ({ game }) => {
+    await game.setViewportSize({ width: 480, height: 360 });
     await game.keyboard.press('Space');
     await game.keyboard.press('ArrowDown');
     await expect.poll(async () => (await head(game))[1]).toBeGreaterThan(5);
@@ -92,10 +82,25 @@ test.describe('on a set board', () => {
   });
 });
 
+test.describe('one sun before the wall', () => {
+  test.use({ from: board(5, {}, 8) });
+
+  test('eating a sun scores ten and grows the snake, the wall ends the game, and another can begin', async ({ game, hasTouch }, info) => {
+    await game.setViewportSize({ width: 480, height: 360 });
+    await press(game, hasTouch, '#resume');
+    await expect(game.locator('#over')).toBeVisible({ timeout: 60_000 });
+    await expect(game.locator('#tally')).toHaveText(/Best\s*10\s*Length\s*7\s*Top combo\s*×1\s*Level\s*1/);
+    await picture(game, info, 'game over');
+    await press(game, hasTouch, '#again');
+    await expect(game.locator('#over')).toBeHidden();
+  });
+});
+
 test.describe('one sun before level 2', () => {
   test.use({ from: board(5, { eaten: 4, combo: 4, comboLeft: 40, comboSpan: 40 }) });
 
   test('the fifth sun is a new level, worth five times as much', async ({ game, hasTouch }) => {
+    await game.setViewportSize({ width: 480, height: 360 });
     await press(game, hasTouch, '#resume');
     await expect.poll(async () => (await saved(game))?.G.eaten ?? 'over').toBe(5);
     expect((await saved(game)).G).toMatchObject({ score: 50, level: 2, combo: 5 });
