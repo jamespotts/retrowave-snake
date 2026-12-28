@@ -65,6 +65,16 @@ Speed and tempo are the same setting here, so changing one changes the other.
 - Your best score and sound setting are kept in your own browser. The game sends nothing anywhere; the only outside request is for two Google Fonts, [Krona One](https://fonts.google.com/specimen/Krona+One) and [Saira](https://fonts.google.com/specimen/Saira).
 - The ink follows Jos Stam's paper *Stable Fluids*. The grid borrows an idea, though no code, from Ben Golus's article on grids that don't shimmer: fade the lines to their average once they're too fine to draw.
 
+## Checks
+
+On every push, GitHub plays the game in Chromium and WebKit, as a desktop, an Android phone, an iPhone and an iPad. It keeps the pictures they make for three days under the run's Artifacts. To run them on your own machine:
+
+```bash
+npm install --no-save @playwright/test
+npx playwright install chromium webkit
+npx playwright test -c tests/playwright/playwright.config.mjs
+```
+
 ## License
 
 [MIT](LICENSE). The two fonts are not part of this repo; they load from Google Fonts under their own licenses.
