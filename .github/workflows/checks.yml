@@ -1,0 +1,34 @@
+# Runs the real-browser checks on every push, and by hand from the Actions tab.
+name: checks
+on:
+  push:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: # a newer push stops the older run
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Get Playwright and its browsers
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.66.1
+          npx playwright install --with-deps chromium webkit
+      - name: Browser checks
+        run: npx playwright test -c tests/playwright/playwright.config.mjs
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 3
