@@ -10,7 +10,7 @@
 
 Snake, in neon. You steer a tube of light across a liquid mirror, in time with a synthwave score that's played live and builds as you do.
 
-**[Play it in your browser](https://claude.ai/artifact/EhXHJYFQCCHKHrspiAWfKs)**, or download `index.html` and open it. There's nothing to install or build. Best with the sound on.
+**[Play it in your browser](https://jamespotts.github.io/retrowave-snake/)**, or download `index.html` and open it. There's nothing to install or build. Best with the sound on.
 
 ## How to play
 
